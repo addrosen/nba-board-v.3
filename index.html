@@ -177,6 +177,23 @@ tr.tt.hl>td:first-child{box-shadow:inset 5px 0 0 var(--tc)}
 .card.tt{box-shadow:0 0 0 1px var(--rule),inset 0 4px 0 var(--tc)}
 .fun-def.tt{border-left:4px solid var(--tc);padding-left:8px}
 .tdot.sm{width:7px;height:7px;margin-right:5px}
+
+/* 3PT Trends */
+.trtable td,.trtable th{vertical-align:top}
+.trtable td.pl{text-align:left;position:sticky;left:0;background:var(--sheet);z-index:1;min-width:150px}
+.trtable td small{display:block;font-size:11px;font-weight:500}
+.trtable td.pl small{color:var(--soft)}
+.trtable td.sig{min-width:110px;white-space:nowrap}
+.trtable td.sig small{display:inline;margin-left:4px}
+.zb{display:inline-block;position:relative;width:46px;height:8px;border-radius:3px;background:#E4EAEA;margin-right:6px;vertical-align:1px}
+.zb::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--faint)}
+.zb i{position:absolute;top:0;bottom:0;border-radius:3px}
+tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
+.trdet{display:grid;grid-template-columns:minmax(260px,1.3fr) minmax(260px,1fr);gap:16px;text-align:left;position:sticky;left:0;max-width:calc(100vw - 56px)}
+.trdet tr.trwin td{background:#E9F1EE}
+.trdet p{margin:0 0 6px;color:var(--soft);font-size:13px}
+.trdet p b{color:var(--ink)}
+@media (max-width:720px){.trdet{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -189,6 +206,7 @@ tr.tt.hl>td:first-child{box-shadow:inset 5px 0 0 var(--tc)}
     <button role="tab" data-tab="defense" aria-selected="false">Corner Defense</button>
     <button role="tab" data-tab="teams" aria-selected="false">Bottom 5</button>
     <button role="tab" data-tab="cards" aria-selected="false">Team Cards</button>
+    <button role="tab" data-tab="trends" aria-selected="false">3PT Trends</button>
     <button role="tab" data-tab="okcbos" aria-selected="false">OKC/BOS</button>
     <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
     <button role="tab" data-tab="results" aria-selected="false">Results</button>
@@ -963,6 +981,163 @@ async function okcbosView() {
   $("#view").querySelectorAll("#obtable tr[data-k2]").forEach((tr) => tr.onclick = () => { const k = tr.dataset.k2; S.obOpen.has(k) ? S.obOpen.delete(k) : S.obOpen.add(k); okcbosView(); });
 }
 
+/* ---------- 3PT Trends: who's taking more / fewer threes lately, making them better / worse, and both ---------- */
+const TR_MIN = 15;   // same minutes floor as the board (recent or normal)
+const TR_VIEWS = { vol: "Volume", acc: "Accuracy", comb: "Combined" };
+const trZ = { vol: "z_vol", acc: "z_acc", comb: "z_comb" };
+const trSigned = (x, d = 2) => { if (x == null || isNaN(x)) return "–"; const v = Number(Number(x).toFixed(d)); return (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(d); };
+const trPts = (x) => (x == null || isNaN(x)) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(100 * x).toFixed(1);
+const trCls = (x, eps) => x == null ? "" : x > eps ? "up" : x < -eps ? "dn" : "";
+function trSignal(z) {
+  if (z == null) return "–";
+  const w = Math.min(Math.abs(z), 3) / 3 * 50, pos = z >= 0;
+  const word = Math.abs(z) >= 2 ? "strong" : Math.abs(z) >= 1 ? "some" : "noise";
+  return `<span class="zb" title="${word}: ${Math.abs(z).toFixed(1)} times his normal game-to-game spread"><i style="${pos ? "left:50%" : `right:50%`};width:${w}%;background:var(${pos ? "--net" : "--miss"})"></i></span><b class="${Math.abs(z) >= 1 ? (pos ? "up" : "dn") : "flat"}">${trSigned(z, 1)}</b><small class="mut">${word}</small>`;
+}
+function trRead(s) {
+  const v = s.z_vol, a = s.z_acc, T = 1;
+  if (v >= T && a >= T) return ["More + hotter", "hot"];
+  if (v >= T && a <= -T) return ["More, but cold", ""];
+  if (v <= -T && a >= T) return ["Fewer, but hot", ""];
+  if (v <= -T && a <= -T) return ["Fewer + colder", "cold"];
+  if (v >= T) return ["More shots", "hot"];
+  if (v <= -T) return ["Fewer shots", "cold"];
+  if (a >= T) return ["Shooting hot", "hot"];
+  if (a <= -T) return ["Shooting cold", "cold"];
+  if (s.z_comb >= T) return ["Trending up", "hot"];
+  if (s.z_comb <= -T) return ["Trending down", "cold"];
+  return ["Steady", ""];
+}
+const trWhat = () => S.mode === "cs" ? "C&amp;S 3PA" : "3PA";
+const trWhatM = () => S.mode === "cs" ? "C&amp;S 3PM" : "3PM";
+const trCols = () => ({
+  vol: [["name", "Player"], ["min", "MIN"], ["a", `${trWhat()}/g`], ["da", "Change"], ["d36", "Per 36"], ["z", "Signal"]],
+  acc: [["name", "Player"], ["ma", "Made"], ["p", "3P%"], ["dp", "Change"], ["acc", "Makes vs normal/g"], ["z", "Signal"]],
+  comb: [["name", "Player"], ["m", `${trWhatM()}/g`], ["dm", "Change"], ["vol", "From volume"], ["accp", "From accuracy"], ["z", "Signal"], ["read", "Read"]],
+})[S.trView];
+const TR_KEY = {
+  name: (e) => e.name, min: (e, s) => s.min_r, a: (e, s) => s.a_r, da: (e, s) => s.a_r - s.a_b, d36: (e, s) => s.a36_r - s.a36_b,
+  ma: (e, s) => s.A_r, p: (e, s) => s.p_r ?? -1, dp: (e, s) => (s.p_r ?? s.p_b) - s.p_b, acc: (e, s) => s.acc,
+  m: (e, s) => s.m_r, dm: (e, s) => s.d_m, vol: (e, s) => s.vol, accp: (e, s) => s.acc, read: (e, s) => trRead(s)[0],
+  z: (e, s) => s[trZ[S.trView]],
+};
+
+async function trendsView() {
+  if (!S.tr) { try { S.tr = await getJSON("data/trends.json"); } catch (e) { S.tr = false; } }
+  S.trView = S.trView || "comb"; S.trWin = S.trWin || "5"; S.trDir = S.trDir || -1; S.trScope = S.trScope || "tonight";
+  S.trOpen = S.trOpen || new Set();
+  const seg = (id, cur, opts) => `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button data-v="${k}" aria-pressed="${String(k) === String(cur)}">${l}</button>`).join("")}</div>`;
+  $("#viewctl").innerHTML = seg("trview", S.trView, Object.entries(TR_VIEWS)) + " " +
+    seg("trwin", S.trWin, [["3", "Last 3"], ["5", "Last 5"], ["10", "Last 10"]]) + " " +
+    seg("trdir", S.trDir, [[-1, "Rising"], [1, "Falling"]]) + " " +
+    `<select id="trscope"><option value="tonight">Tonight's slate</option><option value="all">All players</option></select>
+     <input type="search" id="trq" placeholder="Find a player" value="${esc(S.trQ || "")}">`;
+  if (!S.tr) { $("#view").innerHTML = `<div class="list"><div class="empty">No trends file yet. It's built on the next run at home (three_trends.py).</div></div>`; return trBind(); }
+
+  const W = S.trWin, mode = S.mode, T = S.tr, def = T.defense[mode] || {};
+  const tonight = new Map(((S.b && S.b.rows) || []).map((r) => [r.pid, r]));
+  const q = (S.trQ || "").trim().toLowerCase();
+  let list = Object.entries(T.players).map(([pid, e]) => ({ pid: Number(pid), e, s: e.t[mode] && e.t[mode][W] })).filter((x) => x.s);
+  list = list.filter(({ s }) => Math.max(s.min_r, s.min_b) >= TR_MIN);
+  if (S.trView === "acc") list = list.filter(({ s }) => s.A_r >= 2 * s.n);
+  else list = list.filter(({ s }) => Math.max(s.a_r, s.a_b) >= 1);
+  if (S.trScope === "tonight") list = list.filter((x) => tonight.has(x.pid));
+  if (q) list = list.filter((x) => x.e.name.toLowerCase().includes(q) || x.e.team.toLowerCase() === q);
+
+  const cols = trCols();
+  const [sk, sd] = S.trSort || ["z", S.trDir];
+  const kf = TR_KEY[sk] || TR_KEY.z;
+  list.sort((a, b) => { const x = kf(a.e, a.s), y = kf(b.e, b.s); return typeof x === "string" ? -sd * x.localeCompare(y) : sd * ((x ?? -1e9) - (y ?? -1e9)); });
+  // Rising = biggest first (sd -1); Falling = most negative first (sd 1)
+
+  const what = mode === "cs" ? "catch-and-shoot threes" : "threes";
+  const intro = {
+    vol: `Who's been taking more or fewer ${what} in his last ${W} games than he did before them this season. <b>Per 36</b> separates a bigger role from just more minutes. <b>Signal</b> is the change after allowing for the defenses he faced, in units of his normal game-to-game spread: 1+ = something's moving, 2+ = strong.`,
+    acc: `Who's been making his ${what} at a better or worse rate over his last ${W} games. His normal % has ${T.k_pct} attempts of league-average shooting (${pct(T.league[mode].pct, 1)}) mixed in. <b>Makes vs normal</b> = extra (or missing) makes a game on the shots he actually took. Shooting % over a handful of games is mostly noise; a 2+ signal is the bar for "really hot/cold".`,
+    comb: `Change in ${what} made a game over his last ${W} games, split exactly into the part from <b>volume</b> (more or fewer attempts at his normal %) and the part from <b>accuracy</b> (making more or fewer of the ones he took). Volume changes tend to stick more than hot or cold shooting does.`,
+  }[S.trView];
+  const head = `<tr>${cols.map(([k, l]) => `<th data-k="${k}" ${k === "name" || k === "read" ? 'style="text-align:left"' : ""} ${k === sk ? `aria-sort="${sd < 0 ? "descending" : "ascending"}"` : ""}>${l}${k === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>`;
+  const body = list.slice(0, 80).map(({ pid, e, s }, i) => {
+    const r = tonight.get(pid);
+    const oi = r ? def[r.opp] : null;
+    const oppTxt = r ? ` · ${r.home ? "vs" : "@"} ${esc(r.opp)}${oi && Math.abs(oi - 1) >= 0.03 ? ` <span class="${oi > 1 ? "up" : "dn"}" title="${esc(r.opp)} gives up ${sgn(oi - 1)} ${what} vs the league">(${sgn(oi - 1)})</span>` : ""}` : "";
+    const st = r && r.status && !/^avail/i.test(r.status) ? `<span class="tag ${r.p_play < 0.03 ? "out" : ""}">${esc(r.status)}</span>` : "";
+    const who = `<td class="pl"><b>${esc(e.name)}</b>${st}<small>${esc(e.team)}${oppTxt}</small></td>`;
+    const two = (a, b, d = 1) => `<b>${Number(a).toFixed(d)}</b><small class="mut">${Number(b).toFixed(d)}</small>`;
+    let cells;
+    if (S.trView === "vol") cells = [
+      `<td class="num">${two(s.min_r, s.min_b)}</td>`, `<td class="num">${two(s.a_r, s.a_b)}</td>`,
+      `<td class="num ${trCls(s.a_r - s.a_b, 0.3)}"><b>${trSigned(s.a_r - s.a_b, 1)}</b>${Math.abs(s.a_exp - s.a_b) >= 0.2 ? `<small class="mut" title="what his normal volume would give against these defenses">opp ${trSigned(s.a_exp - s.a_b, 1)}</small>` : ""}</td>`,
+      `<td class="num ${trCls(s.a36_r - s.a36_b, 0.5)}">${trSigned(s.a36_r - s.a36_b, 1)}<small class="mut">${f1(s.a36_r)} vs ${f1(s.a36_b)}</small></td>`,
+      `<td class="num sig">${trSignal(s.z_vol)}</td>`];
+    else if (S.trView === "acc") cells = [
+      `<td class="num"><b>${s.M_r}-${s.A_r}</b><small class="mut">${f1(s.a_r)} att/g</small></td>`,
+      `<td class="num">${s.p_r == null ? "–" : `<b>${pct(s.p_r, 1)}</b>`}<small class="mut">${pct(s.p_b, 1)}</small></td>`,
+      `<td class="num ${trCls((s.p_r ?? s.p_b) - s.p_b, 0.03)}">${trPts((s.p_r ?? s.p_b) - s.p_b)}<small class="mut">pct pts</small></td>`,
+      `<td class="num ${trCls(s.acc, 0.2)}"><b>${trSigned(s.acc)}</b></td>`,
+      `<td class="num sig">${trSignal(s.z_acc)}</td>`];
+    else { const [rl, rc] = trRead(s); cells = [
+      `<td class="num">${two(s.m_r, s.m_b, 2)}</td>`,
+      `<td class="num ${trCls(s.d_m, 0.2)}"><b>${trSigned(s.d_m)}</b></td>`,
+      `<td class="num ${trCls(s.vol, 0.15)}">${trSigned(s.vol)}</td>`,
+      `<td class="num ${trCls(s.acc, 0.15)}">${trSigned(s.acc)}</td>`,
+      `<td class="num sig">${trSignal(s.z_comb)}</td>`,
+      `<td style="text-align:left"><span class="pill ${rc}">${rl}</span></td>`]; }
+    const open = S.trOpen.has(pid);
+    return `<tr data-trp="${pid}" data-team="${esc(e.team)}" class="${open ? "hl" : ""}" style="cursor:pointer">${who}${cells.join("")}</tr>` +
+      (open ? `<tr class="trd"><td colspan="${cols.length}">${trDetail(e, s, r)}</td></tr>` : "");
+  }).join("");
+
+  $("#view").innerHTML = `<p class="note">${intro} Small grey numbers are his normal (every game before these ${W}, at least ${T.min_base}). Players averaging ${TR_MIN}+ minutes either recently or before. Mode button above switches C&amp;S / all threes. Tap a player for his games. Data through ${sdate(T.through)}.</p>
+    ${list.length ? `<div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable" id="trtable">${head}${body}</table>
+      ${list.length > 80 ? `<p class="meta" style="margin:8px 4px 2px">Showing the top 80 of ${list.length}. Flip Rising/Falling or search to see others.</p>` : ""}</div>`
+      : `<div class="list"><div class="empty">${S.trScope === "tonight" ? "No one on tonight's slate qualifies. Try All players." : "No players match."}</div></div>`}`;
+  trBind();
+}
+
+function trDetail(e, s, r) {
+  const mode = S.mode, T = S.tr, W = Number(S.trWin), what = mode === "cs" ? "C&amp;S threes" : "threes";
+  const sched = (x) => x == null ? "–" : Math.abs(x - 1) < 0.005 ? "about the same" : sgn(x - 1);
+  const lines = [];
+  lines.push(`<b>Volume:</b> ${f1(s.a_r)} ${trWhat()} a game over the last ${s.n} vs ${f1(s.a_b)} before (${s.nb} games), on ${f1(s.min_r)} minutes vs ${f1(s.min_b)}. Per 36: ${f1(s.a36_r)} vs ${f1(s.a36_b)}.`);
+  lines.push(`<b>Opponents:</b> these ${s.n} defenses give up ${sched(s.s_r)} ${what} vs the league; his earlier ones ${sched(s.s_b)}. At his normal rate that schedule alone would mean ${f1(s.a_exp)} a game.`);
+  if (mode === "all" && s.split) {
+    const oth = (s.a_r - s.a_b) - (s.split.cs || 0) - (s.split.pu || 0);
+    lines.push(`<b>Where the 3PA change came from:</b> catch-and-shoot ${trSigned(s.split.cs, 1)}, pull-ups ${trSigned(s.split.pu, 1)}${Math.abs(oth) >= 0.3 ? `, other ${trSigned(oth, 1)}` : ""} a game.`);
+  }
+  lines.push(`<b>Accuracy:</b> ${s.M_r}-of-${s.A_r} (${pct(s.p_r, 1)}) vs ${s.M_b}-of-${s.A_b} before (${pct(s.p_raw_b, 1)}; ${pct(s.p_b, 1)} with league average mixed in). That's ${trSigned(s.acc)} makes a game vs normal on the shots he took.`);
+  lines.push(`<b>Made a game:</b> ${f2(s.m_r)} vs a normal ${f2(s.m_b)} = ${trSigned(s.d_m)} (${trSigned(s.vol)} from volume, ${trSigned(s.acc)} from accuracy).`);
+  const L = e.log;
+  const cs = mode === "cs";
+  const rows = L.map((g, i) => {
+    const [d, o, home, mn, a3, m3, ca, cm, pa, pm] = g;
+    const inWin = i < W;
+    const main = cs ? (ca == null ? "–" : `${cm}-${ca}`) : `${m3}-${a3}`;
+    return `<tr class="${inWin ? "trwin" : ""}"${i === W ? ' style="border-top:2px solid var(--rule)"' : ""}><td>${sdate(d)}</td><td style="text-align:left">${home ? "vs" : "@"} ${esc(o)}</td><td class="num">${mn}</td><td class="num"><b>${main}</b></td>
+      ${cs ? `<td class="num">${m3}-${a3}</td>` : `<td class="num">${ca == null ? "–" : `${cm}-${ca}`}</td><td class="num">${pa == null ? "–" : `${pm}-${pa}`}</td>`}</tr>`;
+  }).join("");
+  const tonight = r ? `<p><b>Tonight:</b> ${r.home ? "vs" : "@"} ${esc(r.opp)}, which gives up ${sched((T.defense[mode] || {})[r.opp] ?? 1)} ${what} vs the league. Board projection: ${f2(cs ? r.exp_cs : r.exp_3)} makes on ${f1(r.min)} minutes.</p>` : "";
+  return `<div class="trdet"><div>${lines.map((l) => `<p>${l}</p>`).join("")}${tonight}</div>
+    <div class="scroll"><table class="nowrap" style="width:auto;min-width:300px"><tr><th>Date</th><th style="text-align:left">Opp</th><th>MIN</th><th>${cs ? "C&amp;S" : "3PM-A"}</th>${cs ? "<th>All 3s</th>" : "<th>C&amp;S</th><th>Pull-up</th>"}</tr>${rows}</table>
+    <p class="meta" style="margin:4px 0 0">Shaded = the last ${W} games (made-attempted). Newest first.</p></div></div>`;
+}
+
+function trBind() {
+  const v = $("#viewctl");
+  v.querySelectorAll("#trview button").forEach((b) => b.onclick = () => { S.trView = b.dataset.v; S.trSort = null; trendsView(); });
+  v.querySelectorAll("#trwin button").forEach((b) => b.onclick = () => { S.trWin = b.dataset.v; trendsView(); });
+  v.querySelectorAll("#trdir button").forEach((b) => b.onclick = () => { S.trDir = Number(b.dataset.v); S.trSort = null; trendsView(); });
+  const sc = $("#trscope"); if (sc) { sc.value = S.trScope; sc.onchange = (e) => { S.trScope = e.target.value; trendsView(); }; }
+  const qq = $("#trq"); if (qq) qq.oninput = (e) => { S.trQ = e.target.value; clearTimeout(S.trT); S.trT = setTimeout(() => { trendsView().then(() => { const n = $("#trq"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 250); };
+  $("#view").querySelectorAll("#trtable th[data-k]").forEach((th) => th.onclick = () => {
+    const k = th.dataset.k, cur = S.trSort || ["z", S.trDir];
+    S.trSort = [k, cur[0] === k ? -cur[1] : (k === "name" || k === "read" ? 1 : -1)]; trendsView();
+  });
+  $("#view").querySelectorAll("#trtable tr[data-trp]").forEach((tr) => tr.onclick = () => {
+    const p = Number(tr.dataset.trp); S.trOpen.has(p) ? S.trOpen.delete(p) : S.trOpen.add(p); trendsView();
+  });
+}
+
 /* ---------- shell ---------- */
 
 /* ---------- Team colors (from Model 1's Teams page): [band, stripe] ---------- */
@@ -1254,7 +1429,7 @@ function render() {
   renderMeta();
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
-  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
+  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; location.hash = S.tab; render(); });
 document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; try { localStorage.setItem("nba3-mode", S.mode); } catch (e) {} if (S.sort === "p4" && S.mode === "cs") S.sort = "p3"; render(); });
