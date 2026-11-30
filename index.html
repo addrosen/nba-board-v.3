@@ -1031,6 +1031,7 @@ async function trendsView() {
     seg("trwin", S.trWin, [["3", "Last 3"], ["5", "Last 5"], ["10", "Last 10"]]) + " " +
     seg("trdir", S.trDir, [[-1, "Rising"], [1, "Falling"]]) + " " +
     `<select id="trscope"><option value="tonight">Tonight's slate</option><option value="all">All players</option></select>
+     <select id="trteam" aria-label="Team"></select>
      <input type="search" id="trq" placeholder="Find a player" value="${esc(S.trQ || "")}">`;
   if (!S.tr) { $("#view").innerHTML = `<div class="list"><div class="empty">No trends file yet. It's built on the next run at home (three_trends.py).</div></div>`; return trBind(); }
 
@@ -1042,6 +1043,18 @@ async function trendsView() {
   if (S.trView === "acc") list = list.filter(({ s }) => s.A_r >= 2 * s.n);
   else list = list.filter(({ s }) => Math.max(s.a_r, s.a_b) >= 1);
   if (S.trScope === "tonight") list = list.filter((x) => tonight.has(x.pid));
+  const teamsHere = [...new Set(list.map((x) => x.e.team))].sort();
+  if (S.trTeam && !teamsHere.includes(S.trTeam)) S.trTeam = "";
+  const ts = $("#trteam");
+  if (ts) {
+    ts.innerHTML = `<option value="">All teams</option>` + teamsHere.map((t) => {
+      const r = [...tonight.values()].find((x) => x.team === t);
+      return `<option value="${t}">${t}${r && S.trScope === "tonight" ? ` (${r.home ? "vs" : "@"} ${r.opp})` : ""}</option>`;
+    }).join("");
+    ts.value = S.trTeam || "";
+    ts.onchange = (e) => { S.trTeam = e.target.value; S.trOpen.clear(); trendsView(); };
+  }
+  if (S.trTeam) list = list.filter((x) => x.e.team === S.trTeam);
   if (q) list = list.filter((x) => x.e.name.toLowerCase().includes(q) || x.e.team.toLowerCase() === q);
 
   const cols = trCols();
