@@ -194,6 +194,22 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
 .trdet p{margin:0 0 6px;color:var(--soft);font-size:13px}
 .trdet p b{color:var(--ink)}
 @media (max-width:720px){.trdet{grid-template-columns:1fr}}
+
+/* Blowouts */
+.bo-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.bo-head .meta{margin:0}
+.bo-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#E4EAEA;margin:10px 0 6px}
+.bo-bar span{display:block;height:100%}
+.bo-bar .mid{background:#E4EAEA}
+.bo-odds{margin:0 0 12px;font-size:13px;color:var(--soft)}
+.bo-odds b{color:var(--ink);font-size:15px}
+.bo-teams{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.bo-team h3{margin:0 0 4px;font-size:15px}
+.bo-team h3 .meta{font-weight:500;font-size:12px;margin-left:4px}
+.botable td small{display:block;font-size:11px;font-weight:500}
+.botable td.pl{text-align:left;position:sticky;left:0;background:var(--sheet);z-index:1}
+.bo-game{border-top:0}
+@media (max-width:720px){.bo-teams{grid-template-columns:1fr}.botable td,.botable th{padding:4px 3px}.bo-team .botable td.pl{white-space:normal;max-width:118px;font-size:14px}#bostat button{padding:6px 10px}}
 </style>
 </head>
 <body>
@@ -207,6 +223,7 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
     <button role="tab" data-tab="teams" aria-selected="false">Bottom 5</button>
     <button role="tab" data-tab="cards" aria-selected="false">Team Cards</button>
     <button role="tab" data-tab="trends" aria-selected="false">3PT Trends</button>
+    <button role="tab" data-tab="blowouts" aria-selected="false">Blowouts</button>
     <button role="tab" data-tab="okcbos" aria-selected="false">OKC/BOS</button>
     <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
     <button role="tab" data-tab="results" aria-selected="false">Results</button>
@@ -1161,6 +1178,139 @@ function trBind() {
   });
 }
 
+/* ---------- Blowouts: minutes, usage and shots when a game gets lopsided, either way ---------- */
+const BO_K = 2;   // games of his close-game average mixed into each blowout split (small samples)
+const BO_I = { date: 0, team: 1, opp: 2, margin: 3, min: 4, usg: 5, fga: 6, fg3a: 7, fg3m: 8, cs_a: 9, cs_m: 10, pts: 11 };
+const boStats = () => [["min", "MIN"], ["usg", "USG%"], ["fga", "FGA"],
+  S.mode === "cs" ? ["cs_a", "C&S 3PA"] : ["fg3a", "3PA"], S.mode === "cs" ? ["cs_m", "C&S 3PM"] : ["fg3m", "3PM"], ["pts", "PTS"]];
+const normCdf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x / 2); return x >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y); };
+const boFmt = (x, k) => x == null || isNaN(x) ? "–" : (k === "min" || k === "usg" || k === "pts" || k === "fga") ? x.toFixed(1) : x.toFixed(2);
+const boSgn = (x, k) => { if (x == null || isNaN(x)) return "–"; const d = (k === "min" || k === "usg" || k === "pts" || k === "fga") ? 1 : 2, v = Number(x.toFixed(d)); return (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(d); };
+const boEps = (k) => ({ min: 1.5, usg: 1.5, fga: 0.8, pts: 1.5 })[k] ?? 0.3;
+// a player's games on his current team, split by the final margin
+function boSplit(pid, stat, T) {
+  const e = S.bo.players[pid]; if (!e) return null;
+  const i = BO_I[stat], out = { c: [], w: [], l: [] };
+  for (const r of e.rows) {
+    if (r[1] !== e.team || r[i] == null) continue;
+    const m = r[3]; (m >= T ? out.w : m <= -T ? out.l : out.c).push(r[i]);
+  }
+  const avg = (a) => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+  const c = avg(out.c), w = avg(out.w), l = avg(out.l);
+  const shr = (v, n) => v == null || c == null ? c : (n * v + BO_K * c) / (n + BO_K);
+  return { c, w, l, nc: out.c.length, nw: out.w.length, nl: out.l.length, ws: shr(w, out.w.length), ls: shr(l, out.l.length) };
+}
+function boOdds(away, home, T) {
+  const t = S.bo.teams, mu = (t[home] ? t[home].net : 0) - (t[away] ? t[away].net : 0) + S.bo.hca, sd = S.bo.sd;
+  const ph = 1 - normCdf((T - mu) / sd), pa = normCdf((-T - mu) / sd);
+  return { mu, ph, pa, any: ph + pa };
+}
+function boRecord(team, T) {
+  const g = (S.bo.teams[team] || { games: [] }).games;
+  return { w: g.filter((x) => x[3] >= T).length, l: g.filter((x) => x[3] <= -T).length, n: g.length };
+}
+
+async function blowoutsView() {
+  if (!S.bo) { try { S.bo = await getJSON("data/blowouts.json"); } catch (e) { S.bo = false; } }
+  S.boView = S.boView || "tonight"; S.boT = S.boT || 20; S.boStat = S.boStat || "min"; S.boOpen = S.boOpen || new Set();
+  if (!boStats().some(([k]) => k === S.boStat)) S.boStat = S.boStat.includes("_m") || S.boStat === "fg3m" ? boStats()[4][0] : boStats()[3][0];
+  const seg = (id, cur, opts) => `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button data-v="${k}" aria-pressed="${String(k) === String(cur)}">${l}</button>`).join("")}</div>`;
+  $("#viewctl").innerHTML = seg("boview", S.boView, [["tonight", "Tonight"], ["players", "Players"]]) + " " +
+    seg("bot", S.boT, [[15, "15+"], [20, "20+"], [25, "25+"]]) + " " + seg("bostat", S.boStat, boStats()) +
+    (S.boView === "players" ? ` <select id="boteam" aria-label="Team"><option value="">All teams</option>${ALL_TEAMS.map((t) => `<option value="${t}">${t}</option>`).join("")}</select>` : "");
+  if (!S.bo) { $("#view").innerHTML = `<div class="list"><div class="empty">No blowout file yet. It's built on the next run at home (blowouts.py).</div></div>`; return boBind(); }
+  const T = Number(S.boT), st = boStats().find(([k]) => k === S.boStat), lab = st[1].replace("&", "&amp;");
+  const intro = `A blowout = final margin of ${T}+ points. <b>Won big</b> / <b>Lost big</b> = his average in those games; <b>Close</b> = every other game, all on his current team this season. Small grey numbers are games. `;
+  $("#view").innerHTML = S.boView === "tonight" ? boTonight(T, st[0], lab, intro) : boPlayers(T, st[0], lab, intro);
+  boBind();
+}
+
+function boTonight(T, k, lab, intro) {
+  const games = (S.b.games || []).map((g) => ({ g, o: boOdds(g.away, g.home, T) })).sort((a, b) => b.o.any - a.o.any);
+  const rowsBy = {}; for (const r of S.b.rows) (rowsBy[r.team] = rowsBy[r.team] || []).push(r);
+  const teamTable = (team, pW, pL) => {
+    const rec = boRecord(team, T);
+    const ps = (rowsBy[team] || []).filter((r) => r.p_play >= 0.03).map((r) => {
+      const s = boSplit(String(r.pid), k, T); if (!s || s.c == null || s.nc + s.nw + s.nl < 3) return null;
+      const lean = pW * (s.ws - s.c) + pL * (s.ls - s.c);
+      return { r, s, lean };
+    }).filter(Boolean);
+    const [sk, sd] = S.boSortT || ["lean", -1];
+    const kf = { name: (x) => x.r.name, c: (x) => x.s.c, w: (x) => x.s.w ?? -1e9, l: (x) => x.s.l ?? -1e9, lean: (x) => x.lean }[sk];
+    ps.sort((a, b) => { const x = kf(a), y = kf(b); return typeof x === "string" ? sd * x.localeCompare(y) : sd * (x - y); });
+    const th = (key, l) => `<th data-bk="${key}" ${key === "name" ? 'style="text-align:left"' : ""}>${l}${key === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`;
+    const cell = (v, n, base) => n ? `<td class="num ${trCls(v - base, boEps(k))}">${boFmt(v, k)}<small class="mut">${n} g</small></td>` : `<td class="num mut">–<small>0 g</small></td>`;
+    return `<div class="bo-team" data-team="${team}"><h3><span class="tdot" style="background:${tcol(team)[0]}"></span>${team} <span class="meta">blowouts so far: won ${rec.w}, lost ${rec.l} of ${rec.n}</span></h3>
+      <div class="scroll"><table class="nowrap sortable botable"><tr>${th("name", "Player")}${th("c", "Close")}${th("w", "Won big")}${th("l", "Lost big")}${th("lean", "Tonight")}</tr>
+      ${ps.map(({ r, s, lean }) => `<tr><td class="pl"><b>${esc(r.name)}</b>${r.status && !/^avail/i.test(r.status) ? `<span class="tag">${esc(r.status)}</span>` : ""}</td>
+        <td class="num"><b>${boFmt(s.c, k)}</b><small class="mut">${s.nc} g</small></td>${cell(s.w, s.nw, s.c)}${cell(s.l, s.nl, s.c)}
+        <td class="num ${trCls(lean, boEps(k) / 4)}"><b>${boSgn(lean, k)}</b></td></tr>`).join("")}</table></div></div>`;
+  };
+  const cards = games.map(({ g, o }) => {
+    const fav = o.mu >= 0 ? g.home : g.away, by = Math.abs(o.mu);
+    const pc = (p) => (100 * p).toFixed(0) + "%";
+    return `<div class="card bo-game"><div class="bo-head"><h2>${esc(g.away)} @ ${esc(g.home)}</h2>
+      <span class="meta">${esc(g.tip || "")} · ${fav} by ${by.toFixed(1)} (rough, from point margins)</span></div>
+      <div class="bo-bar" title="chance the final margin is ${T}+ either way">
+        <span style="width:${100 * o.pa}%;background:${tcol(g.away)[0]}"></span><span style="width:${100 * (1 - o.any)}%" class="mid"></span><span style="width:${100 * o.ph}%;background:${tcol(g.home)[0]}"></span></div>
+      <p class="bo-odds"><b>${pc(o.any)}</b> chance of a ${T}+ blowout: ${esc(g.away)} wins big ${pc(o.pa)} · ${esc(g.home)} wins big ${pc(o.ph)}</p>
+      <div class="bo-teams">${teamTable(g.away, o.pa, o.ph)}${teamTable(g.home, o.ph, o.pa)}</div></div>`;
+  }).join("");
+  return `<p class="note">${intro}<b>Tonight</b> = how much his ${lab} should move from his close-game average once tonight's blowout chances are counted (each blowout average has ${BO_K} games of his close average mixed in, since there are only a handful). Games with the biggest blowout chance first.</p>
+    ${cards || `<div class="list"><div class="empty">No games tonight.</div></div>`}`;
+}
+
+function boPlayers(T, k, lab, intro) {
+  const team = S.boTeam || "";
+  let list = Object.entries(S.bo.players).filter(([, e]) => !team || e.team === team)
+    .map(([pid, e]) => ({ pid, e, s: boSplit(pid, k, T), m: boSplit(pid, "min", T) }))
+    .filter((x) => x.s && x.s.c != null && x.m.c >= (team ? 0 : 10) && x.s.nw + x.s.nl > 0);
+  const [sk, sd] = S.boSortP || ["dw", -1];
+  const kf = { name: (x) => x.e.name, team: (x) => x.e.team, c: (x) => x.s.c, w: (x) => x.s.w ?? -1e9, dw: (x) => x.s.w == null ? -1e9 * sd : x.s.w - x.s.c,
+               l: (x) => x.s.l ?? -1e9, dl: (x) => x.s.l == null ? -1e9 * sd : x.s.l - x.s.c }[sk];
+  list.sort((a, b) => { const x = kf(a), y = kf(b); return (typeof x === "string" ? sd * x.localeCompare(y) : sd * (x - y)) || (b.s.c - a.s.c); });
+  const th = (key, l) => `<th data-pk="${key}" ${key === "name" || key === "team" ? 'style="text-align:left"' : ""}>${l}${key === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`;
+  const d = (v, c, n) => n ? `<td class="num ${trCls(v - c, boEps(k))}"><b>${boSgn(v - c, k)}</b></td>` : `<td class="num mut">–</td>`;
+  const v = (x, n) => n ? `<td class="num">${boFmt(x, k)}<small class="mut">${n} g</small></td>` : `<td class="num mut">–<small>0 g</small></td>`;
+  const shown = team ? list : list.slice(0, 100);
+  const rows = shown.map(({ pid, e, s }) => {
+    const open = S.boOpen.has(pid);
+    return `<tr data-bop="${pid}" data-team="${esc(e.team)}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(e.name)}</b></td><td style="text-align:left">${esc(e.team)}</td>
+      <td class="num"><b>${boFmt(s.c, k)}</b><small class="mut">${s.nc} g</small></td>${v(s.w, s.nw)}${d(s.w, s.c, s.nw)}${v(s.l, s.nl)}${d(s.l, s.c, s.nl)}</tr>` +
+      (open ? `<tr class="trd"><td colspan="7">${boLog(pid, T)}</td></tr>` : "");
+  }).join("");
+  let head = "";
+  if (team) { const r = boRecord(team, T); head = `<div class="card"><h2>${team}</h2><p class="sub">${r.n} games: won ${r.w} by ${T}+, lost ${r.l} by ${T}+. Margin per game ${trSigned(S.bo.teams[team].raw, 1)}.</p>
+    <p class="glog">${S.bo.teams[team].games.slice().reverse().map(([dt, o, h, m]) => `<span class="${m >= T ? "up" : m <= -T ? "dn" : ""}">${sdate(dt)} ${h ? "vs" : "@"} ${esc(o)} <b>${m > 0 ? "W" : "L"} ${Math.abs(m)}</b></span>`).join(" · ")}</p></div>`; }
+  return `<p class="note">${intro}Changes are vs his close-game average (raw, no mixing). Players with ${team ? "any" : "10+ close-game"} minutes and at least one blowout. Tap a player for his games.</p>${head}
+    ${list.length ? `<div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable" id="botable">
+      <tr>${th("name", "Player")}${th("team", "Team")}${th("c", "Close")}${th("w", "Won big")}${th("dw", "Change")}${th("l", "Lost big")}${th("dl", "Change")}</tr>${rows}</table>
+      ${shown.length < list.length ? `<p class="meta" style="margin:8px 4px 2px">Showing 100 of ${list.length}. Pick a team to see all of its players.</p>` : ""}</div>`
+      : `<div class="list"><div class="empty">No players with a ${T}+ blowout yet.</div></div>`}`;
+}
+
+function boLog(pid, T) {
+  const e = S.bo.players[pid];
+  const rows = e.rows.filter((r) => r[1] === e.team).slice().reverse();
+  const cs = S.mode === "cs";
+  return `<div class="scroll"><table class="nowrap" style="width:auto;min-width:420px"><tr><th>Date</th><th style="text-align:left">Opp</th><th>Final</th><th>MIN</th><th>USG%</th><th>FGA</th><th>${cs ? "C&amp;S" : "3PM-A"}</th><th>PTS</th></tr>
+    ${rows.map((r) => { const m = r[3], big = Math.abs(m) >= T; return `<tr class="${big ? "trwin" : ""}"><td>${sdate(r[0])}</td><td style="text-align:left">${esc(r[2])}</td>
+      <td class="num ${big ? (m > 0 ? "up" : "dn") : ""}"><b>${m > 0 ? "W" : "L"} ${Math.abs(m)}</b></td><td class="num">${r[4]}</td><td class="num">${r[5] == null ? "–" : r[5].toFixed(1)}</td><td class="num">${r[6]}</td>
+      <td class="num">${cs ? (r[9] == null ? "–" : `${r[10]}-${r[9]}`) : `${r[8]}-${r[7]}`}</td><td class="num">${r[11]}</td></tr>`; }).join("")}</table>
+    <p class="meta" style="margin:4px 0 0">Shaded = decided by ${T}+. His games on ${esc(e.team)} this season, newest first.</p></div>`;
+}
+
+function boBind() {
+  const v = $("#viewctl");
+  v.querySelectorAll("#boview button").forEach((b) => b.onclick = () => { S.boView = b.dataset.v; blowoutsView(); });
+  v.querySelectorAll("#bot button").forEach((b) => b.onclick = () => { S.boT = Number(b.dataset.v); blowoutsView(); });
+  v.querySelectorAll("#bostat button").forEach((b) => b.onclick = () => { S.boStat = b.dataset.v; blowoutsView(); });
+  const ts = $("#boteam"); if (ts) { ts.value = S.boTeam || ""; ts.onchange = (e) => { S.boTeam = e.target.value; S.boOpen.clear(); blowoutsView(); }; }
+  $("#view").querySelectorAll("th[data-bk]").forEach((th) => th.onclick = () => { const k = th.dataset.bk, c = S.boSortT || ["lean", -1]; S.boSortT = [k, c[0] === k ? -c[1] : (k === "name" ? 1 : -1)]; blowoutsView(); });
+  $("#view").querySelectorAll("th[data-pk]").forEach((th) => th.onclick = () => { const k = th.dataset.pk, c = S.boSortP || ["dw", -1]; S.boSortP = [k, c[0] === k ? -c[1] : (k === "name" || k === "team" ? 1 : -1)]; blowoutsView(); });
+  $("#view").querySelectorAll("tr[data-bop]").forEach((tr) => tr.onclick = () => { const p = tr.dataset.bop; S.boOpen.has(p) ? S.boOpen.delete(p) : S.boOpen.add(p); blowoutsView(); });
+}
+
 /* ---------- shell ---------- */
 
 /* ---------- Team colors (from Model 1's Teams page): [band, stripe] ---------- */
@@ -1452,7 +1602,7 @@ function render() {
   renderMeta();
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
-  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
+  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; location.hash = S.tab; render(); });
 document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; try { localStorage.setItem("nba3-mode", S.mode); } catch (e) {} if (S.sort === "p4" && S.mode === "cs") S.sort = "p3"; render(); });
