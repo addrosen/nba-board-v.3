@@ -1011,12 +1011,12 @@ function trRead(s) {
 const trWhat = () => S.mode === "cs" ? "C&amp;S 3PA" : "3PA";
 const trWhatM = () => S.mode === "cs" ? "C&amp;S 3PM" : "3PM";
 const trCols = () => ({
-  vol: [["name", "Player"], ["min", "MIN"], ["a", `${trWhat()}/g`], ["da", "Change"], ["d36", "Per 36"], ["z", "Signal"]],
-  acc: [["name", "Player"], ["ma", "Made"], ["p", "3P%"], ["dp", "Change"], ["acc", "Makes vs normal/g"], ["z", "Signal"]],
-  comb: [["name", "Player"], ["m", `${trWhatM()}/g`], ["dm", "Change"], ["vol", "From volume"], ["accp", "From accuracy"], ["z", "Signal"], ["read", "Read"]],
+  vol: [["name", "Player"], ["team", "Team"], ["min", "MIN"], ["a", `${trWhat()}/g`], ["da", "Change"], ["d36", "Per 36"], ["z", "Signal"]],
+  acc: [["name", "Player"], ["team", "Team"], ["ma", "Made"], ["p", "3P%"], ["dp", "Change"], ["acc", "Makes vs normal/g"], ["z", "Signal"]],
+  comb: [["name", "Player"], ["team", "Team"], ["m", `${trWhatM()}/g`], ["dm", "Change"], ["vol", "From volume"], ["accp", "From accuracy"], ["z", "Signal"], ["read", "Read"]],
 })[S.trView];
 const TR_KEY = {
-  name: (e) => e.name, min: (e, s) => s.min_r, a: (e, s) => s.a_r, da: (e, s) => s.a_r - s.a_b, d36: (e, s) => s.a36_r - s.a36_b,
+  name: (e) => e.name, team: (e) => e.team, min: (e, s) => s.min_r, a: (e, s) => s.a_r, da: (e, s) => s.a_r - s.a_b, d36: (e, s) => s.a36_r - s.a36_b,
   ma: (e, s) => s.A_r, p: (e, s) => s.p_r ?? -1, dp: (e, s) => (s.p_r ?? s.p_b) - s.p_b, acc: (e, s) => s.acc,
   m: (e, s) => s.m_r, dm: (e, s) => s.d_m, vol: (e, s) => s.vol, accp: (e, s) => s.acc, read: (e, s) => trRead(s)[0],
   z: (e, s) => s[trZ[S.trView]],
@@ -1047,7 +1047,12 @@ async function trendsView() {
   const cols = trCols();
   const [sk, sd] = S.trSort || ["z", S.trDir];
   const kf = TR_KEY[sk] || TR_KEY.z;
-  list.sort((a, b) => { const x = kf(a.e, a.s), y = kf(b.e, b.s); return typeof x === "string" ? -sd * x.localeCompare(y) : sd * ((x ?? -1e9) - (y ?? -1e9)); });
+  const zk = trZ[S.trView];
+  list.sort((a, b) => {
+    const x = kf(a.e, a.s), y = kf(b.e, b.s);
+    const c = typeof x === "string" ? sd * x.localeCompare(y) : sd * ((x ?? -1e9) - (y ?? -1e9));
+    return c || S.trDir * ((a.s[zk] ?? 0) - (b.s[zk] ?? 0));
+  });
   // Rising = biggest first (sd -1); Falling = most negative first (sd 1)
 
   const what = mode === "cs" ? "catch-and-shoot threes" : "threes";
@@ -1056,8 +1061,10 @@ async function trendsView() {
     acc: `Who's been making his ${what} at a better or worse rate over his last ${W} games. His normal % has ${T.k_pct} attempts of league-average shooting (${pct(T.league[mode].pct, 1)}) mixed in. <b>Makes vs normal</b> = extra (or missing) makes a game on the shots he actually took. Shooting % over a handful of games is mostly noise; a 2+ signal is the bar for "really hot/cold".`,
     comb: `Change in ${what} made a game over his last ${W} games, split exactly into the part from <b>volume</b> (more or fewer attempts at his normal %) and the part from <b>accuracy</b> (making more or fewer of the ones he took). Volume changes tend to stick more than hot or cold shooting does.`,
   }[S.trView];
-  const head = `<tr>${cols.map(([k, l]) => `<th data-k="${k}" ${k === "name" || k === "read" ? 'style="text-align:left"' : ""} ${k === sk ? `aria-sort="${sd < 0 ? "descending" : "ascending"}"` : ""}>${l}${k === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>`;
-  const body = list.slice(0, 80).map(({ pid, e, s }, i) => {
+  const head = `<tr>${cols.map(([k, l]) => `<th data-k="${k}" ${k === "name" || k === "read" || k === "team" ? 'style="text-align:left"' : ""} ${k === sk ? `aria-sort="${sd < 0 ? "descending" : "ascending"}"` : ""}>${l}${k === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>`;
+  let prevTeam = null;
+  const shown = sk === "team" ? list : list.slice(0, 80);       // sorted by team: show everyone
+  const body = shown.map(({ pid, e, s }, i) => {
     const r = tonight.get(pid);
     const oi = r ? def[r.opp] : null;
     const oppTxt = r ? ` · ${r.home ? "vs" : "@"} ${esc(r.opp)}${oi && Math.abs(oi - 1) >= 0.03 ? ` <span class="${oi > 1 ? "up" : "dn"}" title="${esc(r.opp)} gives up ${sgn(oi - 1)} ${what} vs the league">(${sgn(oi - 1)})</span>` : ""}` : "";
@@ -1084,13 +1091,16 @@ async function trendsView() {
       `<td class="num sig">${trSignal(s.z_comb)}</td>`,
       `<td style="text-align:left"><span class="pill ${rc}">${rl}</span></td>`]; }
     const open = S.trOpen.has(pid);
-    return `<tr data-trp="${pid}" data-team="${esc(e.team)}" class="${open ? "hl" : ""}" style="cursor:pointer">${who}${cells.join("")}</tr>` +
+    const tcell = `<td style="text-align:left">${esc(e.team)}</td>`;
+    const brk = sk === "team" && prevTeam !== null && prevTeam !== e.team ? ' style="cursor:pointer;border-top:2px solid var(--rule)"' : ' style="cursor:pointer"';
+    prevTeam = e.team;
+    return `<tr data-trp="${pid}" data-team="${esc(e.team)}" class="${open ? "hl" : ""}"${brk}>${who}${tcell}${cells.join("")}</tr>` +
       (open ? `<tr class="trd"><td colspan="${cols.length}">${trDetail(e, s, r)}</td></tr>` : "");
   }).join("");
 
   $("#view").innerHTML = `<p class="note">${intro} Small grey numbers are his normal (every game before these ${W}, at least ${T.min_base}). Players averaging ${TR_MIN}+ minutes either recently or before. Mode button above switches C&amp;S / all threes. Tap a player for his games. Data through ${sdate(T.through)}.</p>
     ${list.length ? `<div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable" id="trtable">${head}${body}</table>
-      ${list.length > 80 ? `<p class="meta" style="margin:8px 4px 2px">Showing the top 80 of ${list.length}. Flip Rising/Falling or search to see others.</p>` : ""}</div>`
+      ${shown.length < list.length ? `<p class="meta" style="margin:8px 4px 2px">Showing the top 80 of ${list.length}. Flip Rising/Falling or search to see others.</p>` : ""}</div>`
       : `<div class="list"><div class="empty">${S.trScope === "tonight" ? "No one on tonight's slate qualifies. Try All players." : "No players match."}</div></div>`}`;
   trBind();
 }
@@ -1131,7 +1141,7 @@ function trBind() {
   const qq = $("#trq"); if (qq) qq.oninput = (e) => { S.trQ = e.target.value; clearTimeout(S.trT); S.trT = setTimeout(() => { trendsView().then(() => { const n = $("#trq"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 250); };
   $("#view").querySelectorAll("#trtable th[data-k]").forEach((th) => th.onclick = () => {
     const k = th.dataset.k, cur = S.trSort || ["z", S.trDir];
-    S.trSort = [k, cur[0] === k ? -cur[1] : (k === "name" || k === "read" ? 1 : -1)]; trendsView();
+    S.trSort = [k, cur[0] === k ? -cur[1] : (k === "name" || k === "read" || k === "team" ? 1 : -1)]; trendsView();
   });
   $("#view").querySelectorAll("#trtable tr[data-trp]").forEach((tr) => tr.onclick = () => {
     const p = Number(tr.dataset.trp); S.trOpen.has(p) ? S.trOpen.delete(p) : S.trOpen.add(p); trendsView();
