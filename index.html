@@ -221,6 +221,9 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
 .chip.in{background:var(--net-wash);border-color:var(--net);color:var(--net)}
 .mnfsum{flex:1 1 100%;margin:6px 0 0;font-size:13px;color:var(--soft)} .mnfsum b{color:var(--ink)}
 .mnstrip{display:block}
+.tag.rest{background:#ECE6F5;color:#5B3F8C}
+.rsrow{padding:8px 0;border-top:1px solid var(--rule)} .card h2+.rsrow{border-top:0}
+.rschip{display:inline-block;margin:4px 6px 0 0;padding:2px 8px;border-radius:999px;background:#ECE6F5;color:#5B3F8C;font-size:13px}
 @media (max-width:720px){.mntable td,.mntable th{padding:4px 4px}.mntable td.pl{white-space:normal;max-width:130px;font-size:14px}}
 </style>
 </head>
@@ -237,6 +240,7 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
     <button role="tab" data-tab="trends" aria-selected="false">3PT Trends</button>
     <button role="tab" data-tab="blowouts" aria-selected="false">Blowouts</button>
     <button role="tab" data-tab="minutes" aria-selected="false">Minutes</button>
+    <button role="tab" data-tab="rest" aria-selected="false">Rest</button>
     <button role="tab" data-tab="okcbos" aria-selected="false">OKC/BOS</button>
     <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
     <button role="tab" data-tab="results" aria-selected="false">Results</button>
@@ -324,7 +328,7 @@ function liveCalls() {
   }
   return out;
 }
-function cal(mu, k) { const c = S.b.cal[k]; return Math.max(c.floor * mu, c.A + c.B * mu); }
+function cal(mu, k) { const c = S.b.cal[k]; const v = Math.max(c.floor * mu, c.A + c.B * mu); return c.knee != null && v > c.knee ? c.knee + c.slope * (v - c.knee) : v; }
 function rowsNow() {
   const calls = liveCalls(), applied = S.b.calls || {};
   return S.b.rows.map((r0) => {
@@ -431,7 +435,7 @@ function renderList() {
 function rowInner(r) {
   const { rank, maxE } = S.rowCtx, cc = chanceCols(), what = S.mode === "cs" ? "C&S makes" : "threes";
   {
-    const tags = (r.minset ? `<span class="tag mov">your min</span>` : "") + (r.locked ? `<span class="tag lock">locked</span>` : "") +
+    const tags = (r.minset ? `<span class="tag mov">your min</span>` : "") + (r.locked ? `<span class="tag lock">locked</span>` : "") + restTag(r) +
       (r.call ? `<span class="tag ${r.call === "out" ? "out" : "in"}">${r.call === "out" ? "called out" : "called in"}</span>` :
        r.status ? `<span class="tag ${r.status === "out" ? "out" : ""}">${esc(r.status)}${r.p_play < 0.97 ? " " + pct(r.p_play) : ""}</span>` :
        r.p_play < 0.97 ? `<span class="tag">plays ${pct(r.p_play)}</span>` : "");
@@ -673,7 +677,7 @@ function injuriesView() {
             .map((r) => ({ r, d: r.dm[`${p.pid}:out`] })).filter((x) => x.d > 0.4).sort((a, b) => b.d - a.d).slice(0, 4);
           const state = c ? (c.live ? `<span class="tag ${c.call === "out" ? "out" : "in"}">called ${c.call}</span>` : `<span class="tag lock">call dropped: report changed</span>`) : "";
           return `<div class="inj-row"><span><b>${esc(p.name)}</b> ${state}</span>
-            <span class="num">${p.status ? `<span class="tag ${p.status === "out" ? "out" : ""}">${esc(p.status)}</span>` : '<span class="meta">not listed</span>'}</span>
+            <span class="num">${p.status ? `<span class="tag ${p.status === "out" ? "out" : ""}">${esc(p.status)}</span>` : p.rest_out ? '<span class="tag rest" title="He has rested every second night of a back-to-back so far. Treated as out until the team files its report; tap Plays to override.">B2B rest: assumed out</span>' : '<span class="meta">not listed</span>'}</span>
             <span class="num">${pct(p.p)}<span class="meta"> plays</span></span>
             <span class="acts">${t.locked ? "" : `
               ${p.p <= 0.03 && !c ? "" : `<button class="btn ${c && c.call === "out" && c.live ? "solid" : "danger"}" data-call="out" data-pid="${p.pid}" data-team="${team}" data-status="${esc(p.status)}" data-name="${esc(p.name)}">Out</button>`}
@@ -1394,9 +1398,11 @@ async function minutesView() {
     .filter((x) => team ? (S.mnRot === "all" || x.s.avg >= 10 || (x.b && x.b.avg >= 10)) : (x.s.avg >= 15 && x.s.n >= 5));
   const [sk, sd] = S.mnSort;
   const big = 1e9 * sd;
-  const kf = { name: (x) => x.e.name, team: (x) => x.e.team, n: (x) => x.s.n, avg: (x) => x.s.avg, sd: (x) => x.s.n < 5 || x.s.sd == null ? big : x.s.sd,
+  const kf = { name: (x) => x.e.name, team: (x) => x.e.team, n: (x) => x.s.n, avg: (x) => x.s.avg, sd: (x) => x.s.sd ?? big,
                rng: (x) => x.s.hi - x.s.lo, chg: (x) => x.chg ?? big, w4: (x) => x.s.w4, l5: (x) => x.s.dl5 ?? big, sat: (x) => x.s.sat }[sk];
-  list.sort((a, b) => { const x = kf(a), y = kf(b); return (typeof x === "string" ? sd * x.localeCompare(y) : sd * (x - y)) || (b.s.avg - a.s.avg); });
+  // Spread: graded players (5+ games) first, then the ones with too few games (still by spread), then 0-1 games
+  const grp = (x) => sk !== "sd" ? 0 : x.s.sd == null ? 2 : x.s.n < 5 ? 1 : 0;
+  list.sort((a, b) => { const x = kf(a), y = kf(b); return (grp(a) - grp(b)) || (typeof x === "string" ? sd * x.localeCompare(y) : sd * (x - y)) || (b.s.avg - a.s.avg); });
   const th = (key, l, tip) => `<th data-mk="${key}" ${key === "name" || key === "team" ? 'style="text-align:left"' : ""} ${tip ? `title="${tip}"` : ""}>${l}${key === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`;
   const shown = team ? list : list.slice(0, 120);
   const rows = shown.map(({ pid, e, s, b, chg }) => {
@@ -1482,6 +1488,72 @@ function mnBind() {
   });
   const clr = $("#mnfclear"); if (clr) clr.onclick = () => { S.mnF = {}; if (S.mnSort[0] === "chg") S.mnSort = ["sd", 1]; minutesView(); };
   $("#view").querySelectorAll("tr[data-mnp]").forEach((tr) => tr.onclick = () => { const p = tr.dataset.mnp; S.mnOpen.has(p) ? S.mnOpen.delete(p) : S.mnOpen.add(p); minutesView(); });
+}
+
+/* ---------- Rest: who sits the second night of back-to-backs, and when those nights are ---------- */
+const restTag = (r) => {
+  const R = S.rest; if (!R || !S.date) return "";
+  const n = (R.nights[S.date] || {})[r.team], p = R.players[String(r.pid)];
+  if (r.rest_out) return `<span class="tag rest" title="Rested every second night of a back-to-back so far: treated as out until his team files tonight's report.">B2B rest: assumed out</span>`;
+  return n && p && p.flag ? `<span class="tag rest" title="2nd night of a back-to-back (last night ${esc(n[0])}). He's rested ${p.rest} of ${p.n} second nights he could have played.">B2B rest ${p.rest}/${p.n}</span>` : "";
+};
+async function restView() {
+  if (S.rest === undefined || S.rest === null) { try { S.rest = await getJSON("data/rest.json"); } catch (e) { S.rest = false; } }
+  S.rsView = S.rsView || "upcoming"; S.rsOpen = S.rsOpen || new Set(); S.rsSort = S.rsSort || ["rate", -1];
+  const seg = (id, cur, opts) => `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
+  $("#viewctl").innerHTML = seg("rsview", S.rsView, [["upcoming", "Second nights"], ["players", "Players"]]) +
+    (S.rsView === "players" ? ` <select id="rsteam" aria-label="Team"><option value="">All teams</option>${ALL_TEAMS.map((t) => `<option value="${t}">${t}</option>`).join("")}</select>` : "");
+  if (!S.rest) { $("#view").innerHTML = `<div class="list"><div class="empty">No rest file yet. It's built on the next run at home (rest.py).</div></div>`; return rsBind(); }
+  const R = S.rest, rl = R.rules;
+  const note = `<p class="note">A <b>rest sit</b> = he played the first night of a back-to-back, sat the second, and was back for the team's next game (if he missed that one too it was probably an injury, so that back-to-back doesn't count either way).
+    <b>Flagged</b> = ${rl.min_sits}+ rest sits and a rest rate of ${Math.round(100 * rl.min_rate)}%+, among players averaging ${rl.min_avg}+ minutes.
+    ${R.last_season ? "Counts this season and last." : "This season only for now."} Flagged players get a <span class="tag rest">B2B rest</span> tag on the Board on their team's second nights.
+    Players who've rested <b>every</b> second night (2+) are treated as <b>out</b> in that night's projections, with their minutes passed to teammates, until the team files its injury report (for a second night that's due the day of the game). Once it's filed, the report decides; your Out / Plays calls on the Injuries tab override either way.</p>`;
+  $("#view").innerHTML = note + (S.rsView === "upcoming" ? rsUpcoming() : rsPlayers());
+  rsBind();
+}
+function rsUpcoming() {
+  const R = S.rest, from = S.date || "", byTeam = {};
+  for (const [pid, p] of Object.entries(R.players)) if (p.flag) (byTeam[p.team] = byTeam[p.team] || []).push(p);
+  const dates = Object.keys(R.nights).filter((d) => d >= from).slice(0, 21);
+  const day = (d) => { const x = new Date(d + "T12:00:00"); return x.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }); };
+  const cards = dates.map((d) => {
+    const teams = Object.entries(R.nights[d]).sort((a, b) => (byTeam[b[0]] || []).length - (byTeam[a[0]] || []).length || a[0].localeCompare(b[0]));
+    return `<div class="card"><h2>${day(d)}${d === from ? ' <span class="tag in">this night</span>' : ""}</h2>
+      ${teams.map(([t, [first, tonight]]) => { const ps = (byTeam[t] || []).sort((a, b) => b.rate - a.rate);
+        return `<div class="rsrow"><b><span class="tdot" style="background:${tcol(t)[0]}"></span>${t}</b> <span class="meta">${esc(tonight)} · last night ${esc(first)}</span>
+          ${ps.length ? `<div>${ps.map((p) => `<span class="rschip">${esc(p.name)} <b>${p.rest}/${p.n}</b>${p.rest === p.n && p.n >= 2 ? " · assumed out" : ""}</span>`).join("")}</div>` : `<div class="meta" style="margin:2px 0 0">no flagged players</div>`}</div>`; }).join("")}</div>`;
+  }).join("");
+  const src = R.schedule ? `Schedule from ${esc(R.schedule)}, through ${esc(R.schedule_through || "")}.` : "The season schedule hasn't been fetched yet, so only nights already on the board show here; future nights appear after the next run at home.";
+  return `<p class="meta">Second nights of back-to-backs from ${from ? day(from) : "today"} on. The number next to a player = second nights he rested / second nights counted. ${src}</p>
+    ${cards || `<div class="list"><div class="empty">No back-to-backs coming up in the schedule we have.</div></div>`}`;
+}
+function rsPlayers() {
+  const R = S.rest, team = S.rsTeam || "";
+  let list = Object.entries(R.players).filter(([, p]) => (!team || p.team === team) && p.n > 0);
+  const [sk, sd] = S.rsSort;
+  const kf = { name: (x) => x[1].name, team: (x) => x[1].team, rate: (x) => x[1].rate + (x[1].flag ? 10 : 0), rest: (x) => x[1].rest, n: (x) => x[1].n, min: (x) => x[1].min }[sk];
+  list.sort((a, b) => { const x = kf(a), y = kf(b); return (typeof x === "string" ? sd * x.localeCompare(y) : sd * (x - y)) || (b[1].rest - a[1].rest); });
+  if (!team) list = list.filter(([, p]) => p.rest > 0);
+  const th = (k, l) => `<th data-rk="${k}" ${k === "name" || k === "team" ? 'style="text-align:left"' : ""}>${l}${k === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`;
+  const by = (b) => b[1] ? `${b[0]}/${b[1]}` : "–";
+  const rows = list.map(([pid, p]) => {
+    const open = S.rsOpen.has(pid);
+    return `<tr data-rsp="${pid}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(p.name)}</b>${p.flag ? ' <span class="tag rest">flagged</span>' : ""}</td><td style="text-align:left">${esc(p.team)}</td>
+      <td class="num">${f1(p.min)}</td><td class="num"><b>${p.rest}/${p.n}</b></td><td class="num"><b>${pct(p.rate)}</b></td><td class="num">${by(p.by["2026-27"])}</td>${R.last_season ? `<td class="num">${by(p.by["2025-26"])}</td>` : ""}</tr>` +
+      (open ? `<tr class="trd"><td colspan="${R.last_season ? 7 : 6}"><p class="glog">${p.log.map(([d, r, t]) => `<span class="${r === "R" ? "dn" : ""}">${sdate(d)}${d.slice(0, 4) < "2026" || d < "2026-08-01" ? `/${d.slice(2, 4)}` : ""} ${t !== p.team ? esc(t) + " " : ""}<b>${r === "R" ? "rested" : "played"}</b></span>`).join(" · ")}</p>
+        <p class="meta" style="margin:2px 0 0">Every second night counted, newest first.</p></td></tr>` : "");
+  }).join("");
+  return `<p class="meta">${team ? "Every player averaging 20+ minutes" : "Players with at least one rest sit"}, flagged first. Tap a player for each back-to-back.</p>
+    ${list.length ? `<div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable"><tr>${th("name", "Player")}${th("team", "Team")}${th("min", "MIN")}${th("rest", "Rested")}${th("rate", "Rate")}<th>This season</th>${R.last_season ? "<th>Last season</th>" : ""}</tr>${rows}</table></div>`
+      : `<div class="list"><div class="empty">No rest sits yet.</div></div>`}`;
+}
+function rsBind() {
+  const v = $("#viewctl");
+  v.querySelectorAll("#rsview button").forEach((b) => b.onclick = () => { S.rsView = b.dataset.v; restView(); });
+  const ts = $("#rsteam"); if (ts) { ts.value = S.rsTeam || ""; ts.onchange = (e) => { S.rsTeam = e.target.value; S.rsOpen.clear(); restView(); }; }
+  $("#view").querySelectorAll("th[data-rk]").forEach((th) => th.onclick = () => { const k = th.dataset.rk, c = S.rsSort; S.rsSort = [k, c[0] === k ? -c[1] : (k === "name" || k === "team" ? 1 : -1)]; restView(); });
+  $("#view").querySelectorAll("tr[data-rsp]").forEach((tr) => tr.onclick = () => { const p = tr.dataset.rsp; S.rsOpen.has(p) ? S.rsOpen.delete(p) : S.rsOpen.add(p); restView(); });
 }
 
 /* ---------- shell ---------- */
@@ -1775,7 +1847,7 @@ function render() {
   renderMeta();
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
-  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
+  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; location.hash = S.tab; render(); });
 document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; try { localStorage.setItem("nba3-mode", S.mode); } catch (e) {} if (S.sort === "p4" && S.mode === "cs") S.sort = "p3"; render(); });
@@ -1794,6 +1866,7 @@ async function loadDate(date) {
   try { dates = await getJSON("data/dates.json"); } catch (e) {}
   try { S.results = await getJSON("data/results.json"); } catch (e) {}
   try { S.form = await getJSON("data/form.json"); } catch (e) {}
+  try { S.rest = await getJSON("data/rest.json"); } catch (e) { S.rest = false; }
   await loadDate(null);
   const sel = $("#date");
   sel.innerHTML = [...dates].reverse().map((d) => `<option value="${d}">${new Date(d + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</option>`).join("");
