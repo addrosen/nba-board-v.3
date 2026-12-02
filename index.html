@@ -397,8 +397,10 @@ function boardView() {
       <option value="p2">Sort: chance of 2+</option><option value="p3">Sort: chance of 3+</option>
       ${S.mode === "all" ? '<option value="p4">Sort: chance of 4+</option>' : ""}
     </select>
-    <select id="game" aria-label="Game"><option value="all">All games</option>${S.b.games.map((g) => `<option value="${g.away}@${g.home}">${g.away} @ ${g.home} · ${esc(tipLocal(g))}</option>`).join("")}</select>
+    <select id="game" aria-label="Team"><option value="all">All teams</option>${S.b.games.flatMap((g) => [[g.away, `@ ${g.home}`, g], [g.home, `vs ${g.away}`, g]])
+      .sort((a, b) => a[0].localeCompare(b[0])).map(([t, vs, g]) => `<option value="${t}">${t} ${esc(vs)} · ${esc(tipLocal(g))}</option>`).join("")}</select>
     <input type="search" id="q" placeholder="Player or team" value="${esc(S.q)}">`;
+  if (S.game !== "all" && !S.b.games.some((g) => g.away === S.game || g.home === S.game)) S.game = "all";   // old matchup picks or another night's team
   $("#sort").value = S.sort; $("#game").value = S.game;
   $("#sort").onchange = (e) => { S.sort = e.target.value; render(); };
   $("#game").onchange = (e) => { S.game = e.target.value; render(); };
@@ -411,7 +413,7 @@ const onBoard = (r) => (r.s_min ?? 0) >= BOARD_MIN;
 
 function renderList() {
   let rows = rowsNow().filter((r) => onBoard(r) && (r.p_play >= 0.03 || r.call === "in"));
-  if (S.game !== "all") rows = rows.filter((r) => r.game === S.game);
+  if (S.game !== "all") rows = rows.filter((r) => r.team === S.game);
   const q = S.q.trim().toLowerCase();
   if (q) rows = rows.filter((r) => (r.name + " " + r.team + " " + r.opp).toLowerCase().includes(q));
   const key = { exp: (r) => r.E, vs: (r) => (r.E >= 0.6 ? r.vs : -9 + r.E), vsabs: (r) => r.E - r.N, p2: (r) => r.P[1], p3: (r) => r.P[2], p4: (r) => r.P[3] }[S.sort];
@@ -1336,7 +1338,7 @@ const mnMed = (a) => { if (!a.length) return null; const s = a.slice().sort((x, 
 const mnTier = (s) => s.n < 5 || s.sd == null ? null : MN_TIERS.find(([c]) => s.sd <= c);
 function mnGames(pid) {
   const e = S.mn.players[pid], G = S.mn.teams[e.team].games;
-  return e.rows.map(([i, m]) => { const t = G[i]; return { i, d: t[0], opp: t[1], home: t[2], len: t[3], mar: t[4], min: m, v: m * 48 / t[3] }; });
+  return e.rows.map(([i, m, a, k]) => { const t = G[i]; return { i, d: t[0], opp: t[1], home: t[2], len: t[3], mar: t[4], min: m, v: m * 48 / t[3], fg3a: a, fg3m: k }; });
 }
 // which of his games count under the current toggles (and why one doesn't)
 function mnSkip(x, med) {
@@ -1459,15 +1461,15 @@ function mnLog(pid, s) {
   for (const x of mnGames(pid)) by[x.i] = x;
   const used = new Set(s.g.map((x) => x.i)), sat = new Set(e.sat);
   const idx = [...Object.keys(by).map(Number), ...e.sat].sort((a, b) => b - a);
-  return `<div class="scroll"><table class="nowrap" style="width:auto;min-width:440px"><tr><th>Date</th><th style="text-align:left">Opp</th><th>Final</th><th>MIN</th><th>vs med</th><th style="text-align:left"></th></tr>
+  return `<div class="scroll"><table class="nowrap" style="width:auto;min-width:440px"><tr><th>Date</th><th style="text-align:left">Opp</th><th>Final</th><th>MIN</th><th>vs med</th><th title="made-attempted threes">3PM-3PA</th><th style="text-align:left"></th></tr>
     ${idx.map((i) => { const t = G[i], x = by[i], m = t[4];
       const ot = t[3] > 48 ? ` <span class="mut" style="font-size:11px;font-weight:600">${t[3] > 53 ? "2OT" : "OT"}</span>` : "";
       const fin = (m == null ? "–" : `<span class="${Math.abs(m) >= MN_BLOW ? (m > 0 ? "up" : "dn") : ""}">${m > 0 ? "W" : "L"} ${Math.abs(m)}</span>`) + ot;
-      if (!x) return `<tr class="mut"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td><td class="num" colspan="2">sat</td><td></td></tr>`;
+      if (!x) return `<tr class="mut"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td><td class="num" colspan="3">sat</td><td></td></tr>`;
       const why = used.has(i) ? "" : (mnSkip(x, s.med0) || (!mnGameOk(i) ? "filter" : "outside window"));
       return `<tr class="${used.has(i) ? "" : "mut"}"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td>
         <td class="num"><b>${x.min}</b></td>
-        <td class="num ${trCls(x.v - s.med, 4)}">${trSigned(x.v - s.med, 1)}</td><td style="text-align:left"><small class="mut">${why}</small></td></tr>`; }).join("")}</table>
+        <td class="num ${trCls(x.v - s.med, 4)}">${trSigned(x.v - s.med, 1)}</td><td class="num">${x.fg3a == null ? "–" : `${x.fg3m}-${x.fg3a}`}</td><td style="text-align:left"><small class="mut">${why}</small></td></tr>`; }).join("")}</table>
     <p class="meta" style="margin:4px 0 0">Newest first. "vs med" is scaled to 48 in overtime games. Greyed games aren't counted under the current settings. "Early exit?" = under half his usual minutes (only for 20+ minute players), often an injury or ejection.</p></div>`;
 }
 
@@ -1508,7 +1510,7 @@ async function restView() {
   const note = `<p class="note">A <b>rest sit</b> = he played the first night of a back-to-back, sat the second, and was back for the team's next game (if he missed that one too it was probably an injury, so that back-to-back doesn't count either way).
     <b>Flagged</b> = ${rl.min_sits}+ rest sits and a rest rate of ${Math.round(100 * rl.min_rate)}%+, among players averaging ${rl.min_avg}+ minutes.
     ${R.last_season ? "Counts this season and last." : "This season only for now."} Flagged players get a <span class="tag rest">B2B rest</span> tag on the Board on their team's second nights.
-    Players who've rested <b>every</b> second night (2+) are treated as <b>out</b> in that night's projections, with their minutes passed to teammates, until the team files its injury report (for a second night that's due the day of the game). Once it's filed, the report decides; your Out / Plays calls on the Injuries tab override either way.</p>`;
+    Players who've rested <b>every</b> second night this season (2+) are treated as <b>out</b> in that night's projections, with their minutes passed to teammates, until the team files its injury report (for a second night that's due the day of the game). Once it's filed, the report decides; your Out / Plays calls on the Injuries tab override either way.</p>`;
   $("#view").innerHTML = note + (S.rsView === "upcoming" ? rsUpcoming() : rsPlayers());
   rsBind();
 }
@@ -1522,7 +1524,7 @@ function rsUpcoming() {
     return `<div class="card"><h2>${day(d)}${d === from ? ' <span class="tag in">this night</span>' : ""}</h2>
       ${teams.map(([t, [first, tonight]]) => { const ps = (byTeam[t] || []).sort((a, b) => b.rate - a.rate);
         return `<div class="rsrow"><b><span class="tdot" style="background:${tcol(t)[0]}"></span>${t}</b> <span class="meta">${esc(tonight)} · last night ${esc(first)}</span>
-          ${ps.length ? `<div>${ps.map((p) => `<span class="rschip">${esc(p.name)} <b>${p.rest}/${p.n}</b>${p.rest === p.n && p.n >= 2 ? " · assumed out" : ""}</span>`).join("")}</div>` : `<div class="meta" style="margin:2px 0 0">no flagged players</div>`}</div>`; }).join("")}</div>`;
+          ${ps.length ? `<div>${ps.map((p) => `<span class="rschip">${esc(p.name)} <b>${p.rest}/${p.n}</b>${p.by["2026-27"][1] >= 2 && p.by["2026-27"][0] === p.by["2026-27"][1] ? " · assumed out" : ""}</span>`).join("")}</div>` : `<div class="meta" style="margin:2px 0 0">no flagged players</div>`}</div>`; }).join("")}</div>`;
   }).join("");
   const src = R.schedule ? `Schedule from ${esc(R.schedule)}, through ${esc(R.schedule_through || "")}.` : "The season schedule hasn't been fetched yet, so only nights already on the board show here; future nights appear after the next run at home.";
   return `<p class="meta">Second nights of back-to-backs from ${from ? day(from) : "today"} on. The number next to a player = second nights he rested / second nights counted. ${src}</p>
