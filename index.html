@@ -1423,15 +1423,16 @@ function mnLog(pid, s) {
   for (const x of mnGames(pid)) by[x.i] = x;
   const used = new Set(s.g.map((x) => x.i)), sat = new Set(e.sat);
   const idx = [...Object.keys(by).map(Number), ...e.sat].sort((a, b) => b - a);
-  return `<div class="scroll"><table class="nowrap" style="width:auto;min-width:440px"><tr><th>Date</th><th style="text-align:left">Opp</th><th>Final</th><th>Length</th><th>MIN</th><th>Per 48</th><th>vs med</th><th style="text-align:left"></th></tr>
+  return `<div class="scroll"><table class="nowrap" style="width:auto;min-width:440px"><tr><th>Date</th><th style="text-align:left">Opp</th><th>Final</th><th>MIN</th><th>vs med</th><th style="text-align:left"></th></tr>
     ${idx.map((i) => { const t = G[i], x = by[i], m = t[4];
-      const fin = m == null ? "–" : `<span class="${Math.abs(m) >= MN_BLOW ? (m > 0 ? "up" : "dn") : ""}">${m > 0 ? "W" : "L"} ${Math.abs(m)}</span>`;
-      if (!x) return `<tr class="mut"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td><td class="num">${t[3] > 48 ? (t[3] > 53 ? "2OT" : "OT") : ""}</td><td class="num" colspan="3">sat</td><td></td></tr>`;
+      const ot = t[3] > 48 ? ` <span class="mut" style="font-size:11px;font-weight:600">${t[3] > 53 ? "2OT" : "OT"}</span>` : "";
+      const fin = (m == null ? "–" : `<span class="${Math.abs(m) >= MN_BLOW ? (m > 0 ? "up" : "dn") : ""}">${m > 0 ? "W" : "L"} ${Math.abs(m)}</span>`) + ot;
+      if (!x) return `<tr class="mut"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td><td class="num" colspan="2">sat</td><td></td></tr>`;
       const why = used.has(i) ? "" : (mnSkip(x, s.med0) || "outside window");
       return `<tr class="${used.has(i) ? "" : "mut"}"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td>
-        <td class="num">${t[3] > 48 ? `<b>${t[3] > 53 ? "2OT" : "OT"}</b>` : "48"}</td><td class="num">${x.min}</td><td class="num"><b>${f1(x.v)}</b></td>
+        <td class="num"><b>${x.min}</b></td>
         <td class="num ${trCls(x.v - s.med, 4)}">${trSigned(x.v - s.med, 1)}</td><td style="text-align:left"><small class="mut">${why}</small></td></tr>`; }).join("")}</table>
-    <p class="meta" style="margin:4px 0 0">Newest first. Greyed games aren't counted under the current settings. "Early exit?" = under half his usual minutes (only for 20+ minute players), often an injury or ejection.</p></div>`;
+    <p class="meta" style="margin:4px 0 0">Newest first. "vs med" is scaled to 48 in overtime games. Greyed games aren't counted under the current settings. "Early exit?" = under half his usual minutes (only for 20+ minute players), often an injury or ejection.</p></div>`;
 }
 
 function mnBind() {
