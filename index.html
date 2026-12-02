@@ -214,6 +214,12 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
 .mntable td.pl small{display:block;margin-top:2px}
 .tag.mn{margin-left:0;text-transform:none;font-size:11px}
 .tag.st{background:#E8F3EF;color:#3F7F70}
+.mnf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.chip{border:1.5px solid var(--rule);background:var(--sheet);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:13px;font-weight:600}
+.chip small{color:var(--faint);font-weight:500;margin-left:2px}
+.chip.out{background:var(--miss-wash);border-color:var(--miss);color:var(--miss)}
+.chip.in{background:var(--net-wash);border-color:var(--net);color:var(--net)}
+.mnfsum{flex:1 1 100%;margin:6px 0 0;font-size:13px;color:var(--soft)} .mnfsum b{color:var(--ink)}
 .mnstrip{display:block}
 @media (max-width:720px){.mntable td,.mntable th{padding:4px 4px}.mntable td.pl{white-space:normal;max-width:130px;font-size:14px}}
 </style>
@@ -1334,9 +1340,19 @@ function mnSkip(x, med) {
   if (S.mnExit === "skip" && med >= 20 && x.v < 0.5 * med) return "early exit?";
   return "";
 }
-function mnStats(pid) {
+// teammate filter: S.mnF = {pid: "out" | "in"}; a game counts only if every pick matches
+const mnFOn = () => Object.keys(S.mnF || {}).length > 0;
+function mnGameOk(i) {
+  for (const [pid, st] of Object.entries(S.mnF || {})) {
+    const e = S.mn.players[pid]; if (!e) continue;
+    e._sat = e._sat || new Set(e.sat); e._play = e._play || new Set(e.rows.map((r) => r[0]));
+    if (st === "out" ? !e._sat.has(i) : !e._play.has(i)) return false;
+  }
+  return true;
+}
+function mnStats(pid, filt = true) {
   const all = mnGames(pid), med0 = mnMed(all.map((x) => x.v));
-  let g = all.filter((x) => !mnSkip(x, med0));
+  let g = all.filter((x) => !mnSkip(x, med0) && (!filt || mnGameOk(x.i)));
   if (S.mnWin === "l10") g = g.slice(-10);
   const n = g.length; if (!n) return null;
   const v = g.map((x) => x.v), avg = mnMean(v), med = mnMed(v);
@@ -1357,7 +1373,7 @@ function mnStrip(s) {
 async function minutesView() {
   if (S.mn === undefined) { try { S.mn = await getJSON("data/minutes.json"); } catch (e) { S.mn = false; } }
   S.mnWin = S.mnWin || "season"; S.mnBlow = S.mnBlow || "all"; S.mnExit = S.mnExit || "keep"; S.mnRot = S.mnRot || "rot";
-  S.mnOpen = S.mnOpen || new Set(); S.mnSort = S.mnSort || ["sd", 1];
+  S.mnOpen = S.mnOpen || new Set(); S.mnSort = S.mnSort || ["sd", 1]; S.mnF = S.mnF || {};
   const tonight = [...new Set((S.b.games || []).flatMap((g) => [g.away, g.home]))];
   if (S.mnTeam === undefined) S.mnTeam = tonight[0] || "";
   const seg = (id, cur, opts) => `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
@@ -1373,27 +1389,29 @@ async function minutesView() {
   const team = S.mnTeam;
   const status = {}; for (const r of S.b.rows || []) status[String(r.pid)] = r.status;
   let list = Object.entries(S.mn.players).filter(([, e]) => !team || e.team === team)
-    .map(([pid, e]) => ({ pid, e, s: mnStats(pid) })).filter((x) => x.s)
-    .filter((x) => team ? (S.mnRot === "all" || x.s.avg >= 10) : (x.s.avg >= 15 && x.s.n >= 5));
+    .filter(([pid]) => !S.mnF[pid])
+    .map(([pid, e]) => { const s = mnStats(pid), b = mnFOn() ? mnStats(pid, false) : null; return { pid, e, s, b, chg: s && b ? s.avg - b.avg : null }; }).filter((x) => x.s)
+    .filter((x) => team ? (S.mnRot === "all" || x.s.avg >= 10 || (x.b && x.b.avg >= 10)) : (x.s.avg >= 15 && x.s.n >= 5));
   const [sk, sd] = S.mnSort;
   const big = 1e9 * sd;
   const kf = { name: (x) => x.e.name, team: (x) => x.e.team, n: (x) => x.s.n, avg: (x) => x.s.avg, sd: (x) => x.s.n < 5 || x.s.sd == null ? big : x.s.sd,
-               rng: (x) => x.s.hi - x.s.lo, w4: (x) => x.s.w4, l5: (x) => x.s.dl5 ?? big, sat: (x) => x.s.sat }[sk];
+               rng: (x) => x.s.hi - x.s.lo, chg: (x) => x.chg ?? big, w4: (x) => x.s.w4, l5: (x) => x.s.dl5 ?? big, sat: (x) => x.s.sat }[sk];
   list.sort((a, b) => { const x = kf(a), y = kf(b); return (typeof x === "string" ? sd * x.localeCompare(y) : sd * (x - y)) || (b.s.avg - a.s.avg); });
   const th = (key, l, tip) => `<th data-mk="${key}" ${key === "name" || key === "team" ? 'style="text-align:left"' : ""} ${tip ? `title="${tip}"` : ""}>${l}${key === sk ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`;
   const shown = team ? list : list.slice(0, 120);
-  const rows = shown.map(({ pid, e, s }) => {
+  const rows = shown.map(({ pid, e, s, b, chg }) => {
     const open = S.mnOpen.has(pid), t = mnTier(s), st = status[pid];
     return `<tr data-mnp="${pid}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(e.name)}</b>${st && !/^avail/i.test(st) ? `<span class="tag">${esc(st)}</span>` : ""}
-        <small>${t ? `<span class="tag mn ${t[2]}">${t[1]}</span>` : `<span class="mut">${s.n} games: too few to grade</span>`}</small></td>
+        <small>${t ? `<span class="tag mn ${t[2]}">${t[1]}</span>` : `<span class="mut">${s.n} game${s.n === 1 ? "" : "s"}: too few to grade</span>`}</small></td>
       ${team ? "" : `<td style="text-align:left">${esc(e.team)}</td>`}
       <td class="num">${s.n}${s.sat ? `<small class="mut">sat ${s.sat}</small>` : ""}</td>
       <td class="num"><b>${f1(s.avg)}</b><small class="mut">med ${f1(s.med)}</small></td>
+      ${mnFOn() ? `<td class="num ${trCls(chg, 1.5)}"><b>${trSigned(chg, 1)}</b><small class="mut">usual ${f1(b.avg)}</small></td>` : ""}
       <td class="num"><b>${s.sd == null ? "–" : f1(s.sd)}</b></td>
       <td class="num">${f1(s.lo)}–${f1(s.hi)}</td>
       <td class="num">${pct(s.w4)}</td>
       <td class="num ${trCls(s.dl5, 2)}">${s.l5 == null ? "–" : `<b>${f1(s.l5)}</b><small>${trSigned(s.dl5, 1)}</small>`}</td>
-      <td>${mnStrip(s)}</td></tr>` + (open ? `<tr class="trd"><td colspan="${team ? 8 : 9}">${mnLog(pid, s)}</td></tr>` : "");
+      <td>${mnStrip(s)}</td></tr>` + (open ? `<tr class="trd"><td colspan="${(team ? 8 : 9) + (mnFOn() ? 1 : 0)}">${mnLog(pid, s)}</td></tr>` : "");
   }).join("");
   let head = "";
   if (team) {
@@ -1402,20 +1420,32 @@ async function minutesView() {
     const cnt = (lab) => graded.filter((x) => mnTier(x.s)[1] === lab).length;
     head = `<div class="card"><h2><span class="tdot" style="background:${tcol(team)[0]}"></span>${team}</h2>
       <p class="sub">${G.length} games${ot.length ? `, ${ot.length} went to overtime (${ot.map((g) => `${sdate(g[0])} ${g[2] ? "vs" : "@"} ${esc(g[1])}${g[3] > 53 ? " 2OT" : ""}`).join(", ")}), scaled to 48` : ", none to overtime"}.
-      ${graded.length ? `Rotation: ${MN_TIERS.map(([, l]) => `${cnt(l)} ${l.toLowerCase()}`).join(" · ")}.` : ""}</p></div>`;
+      ${graded.length && !mnFOn() ? `Rotation: ${MN_TIERS.map(([, l]) => `${cnt(l)} ${l.toLowerCase()}`).join(" · ")}.` : ""}</p>
+      ${mnChips(team, G)}</div>`;
   }
   $("#view").innerHTML = `<p class="note">Every game is scaled to 48 minutes (a 40-minute night in a one-overtime game counts as 36.2), so overtime doesn't make a role look jumpier.
       <b>Spread</b> = standard deviation of his minutes per 48: how far a normal game strays from his average. The lower, the steadier the role:
       <b>Locked</b> 3.5 or less · <b>Steady</b> up to 5 · <b>Shaky</b> up to 7 · <b>Volatile</b> above 7 (5+ games to grade).
       <b>Within ±4</b> = share of games within 4 minutes of his median, which one odd game can't swing. <b>Last 5</b> = his last 5 games and the change from the games before them, to tell a role that's shifting from one that's just jumpy.
-      Games he sat (injury, rest or coach's call) aren't counted, only noted. Current players, games on their current team only.
+      Games he sat (injury, rest or coach's call) aren't counted, only noted. Pick a team, then tap teammates under its name to keep only games with them out (or playing); <b>Change</b> = his minutes in those games vs his usual. Current players, games on their current team only.
       ${team ? "" : "League view: players averaging 15+ with 5+ games. "}Tap a header to sort (tap Spread again for the most volatile), tap a player for his games.</p>${head}
     ${list.length ? `<div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable mntable">
-      <tr>${th("name", "Player")}${team ? "" : th("team", "Team")}${th("n", "GP")}${th("avg", "Min/48")}${th("sd", "Spread", "standard deviation of minutes per 48")}${th("rng", "Low–High")}${th("w4", "Within ±4")}${th("l5", "Last 5")}<th>Each game (0–48)</th></tr>${rows}</table>
+      <tr>${th("name", "Player")}${team ? "" : th("team", "Team")}${th("n", "GP")}${th("avg", "Min/48")}${mnFOn() ? th("chg", "Change", "vs his usual minutes per 48 (same settings, every game)") : ""}${th("sd", "Spread", "standard deviation of minutes per 48")}${th("rng", "Low–High")}${th("w4", "Within ±4")}${th("l5", "Last 5")}<th>Each game (0–48)</th></tr>${rows}</table>
       ${shown.length < list.length ? `<p class="meta" style="margin:8px 4px 2px">Showing ${shown.length} of ${list.length}. Pick a team to see all of its players.</p>` : ""}</div>`
       : `<div class="list"><div class="empty">No players to show.</div></div>`}
     <p class="meta">Through ${esc(S.mn.through)}. In the strip, the green line is his average, the shaded band is one spread either side, dark dots are his last 5 games.</p>`;
   mnBind();
+}
+
+function mnChips(team, G) {
+  const ps = Object.entries(S.mn.players).filter(([, e]) => e.team === team)
+    .map(([pid, e]) => ({ pid, e, avg: mnMean(mnGames(pid).map((x) => x.v)) })).sort((a, b) => b.avg - a.avg);
+  const n = G.filter((g, i) => mnGameOk(i)).length;
+  const picks = Object.entries(S.mnF).map(([p, st]) => `${esc(S.mn.players[p] ? S.mn.players[p].name : p)} ${st === "out" ? "out" : "playing"}`);
+  return `<div class="mnf"><span class="meta" style="margin:0">Teammates (tap: out → playing → off):</span>
+    ${ps.map(({ pid, e }) => { const st = S.mnF[pid];
+      return `<button data-mnf="${pid}" class="chip ${st || ""}" aria-pressed="${!!st}">${st === "out" ? "✕ " : st === "in" ? "✓ " : ""}${esc(e.name)} <small>sat ${e.sat.length}</small></button>`; }).join("")}
+    ${mnFOn() ? `<p class="mnfsum"><b>${n}</b> of ${G.length} games with ${picks.join(", ")}${n ? "" : ": none yet"}. <button id="mnfclear" class="chip">Clear</button></p>` : ""}</div>`;
 }
 
 function mnLog(pid, s) {
@@ -1428,7 +1458,7 @@ function mnLog(pid, s) {
       const ot = t[3] > 48 ? ` <span class="mut" style="font-size:11px;font-weight:600">${t[3] > 53 ? "2OT" : "OT"}</span>` : "";
       const fin = (m == null ? "–" : `<span class="${Math.abs(m) >= MN_BLOW ? (m > 0 ? "up" : "dn") : ""}">${m > 0 ? "W" : "L"} ${Math.abs(m)}</span>`) + ot;
       if (!x) return `<tr class="mut"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td><td class="num" colspan="2">sat</td><td></td></tr>`;
-      const why = used.has(i) ? "" : (mnSkip(x, s.med0) || "outside window");
+      const why = used.has(i) ? "" : (mnSkip(x, s.med0) || (!mnGameOk(i) ? "filter" : "outside window"));
       return `<tr class="${used.has(i) ? "" : "mut"}"><td>${sdate(t[0])}</td><td style="text-align:left">${t[2] ? "vs" : "@"} ${esc(t[1])}</td><td class="num">${fin}</td>
         <td class="num"><b>${x.min}</b></td>
         <td class="num ${trCls(x.v - s.med, 4)}">${trSigned(x.v - s.med, 1)}</td><td style="text-align:left"><small class="mut">${why}</small></td></tr>`; }).join("")}</table>
@@ -1441,8 +1471,16 @@ function mnBind() {
   v.querySelectorAll("#mnblow button").forEach((b) => b.onclick = () => { S.mnBlow = b.dataset.v; minutesView(); });
   v.querySelectorAll("#mnexit button").forEach((b) => b.onclick = () => { S.mnExit = b.dataset.v; minutesView(); });
   v.querySelectorAll("#mnrot button").forEach((b) => b.onclick = () => { S.mnRot = b.dataset.v; minutesView(); });
-  const ts = $("#mnteam"); if (ts) { ts.value = S.mnTeam || ""; ts.onchange = (e) => { S.mnTeam = e.target.value; S.mnOpen.clear(); minutesView(); }; }
+  const ts = $("#mnteam"); if (ts) { ts.value = S.mnTeam || ""; ts.onchange = (e) => { S.mnTeam = e.target.value; S.mnOpen.clear(); S.mnF = {}; if (S.mnSort[0] === "chg") S.mnSort = ["sd", 1]; minutesView(); }; }
   $("#view").querySelectorAll("th[data-mk]").forEach((th) => th.onclick = () => { const k = th.dataset.mk, c = S.mnSort; S.mnSort = [k, c[0] === k ? -c[1] : (k === "name" || k === "team" || k === "sd" || k === "rng" ? 1 : -1)]; minutesView(); });
+  $("#view").querySelectorAll("button[data-mnf]").forEach((b) => b.onclick = () => {
+    const p = b.dataset.mnf, was = mnFOn(), cur = S.mnF[p];
+    if (!cur) S.mnF[p] = "out"; else if (cur === "out") S.mnF[p] = "in"; else delete S.mnF[p];
+    if (!was && mnFOn()) S.mnSort = ["chg", -1];
+    if (!mnFOn() && S.mnSort[0] === "chg") S.mnSort = ["sd", 1];
+    minutesView();
+  });
+  const clr = $("#mnfclear"); if (clr) clr.onclick = () => { S.mnF = {}; if (S.mnSort[0] === "chg") S.mnSort = ["sd", 1]; minutesView(); };
   $("#view").querySelectorAll("tr[data-mnp]").forEach((tr) => tr.onclick = () => { const p = tr.dataset.mnp; S.mnOpen.has(p) ? S.mnOpen.delete(p) : S.mnOpen.add(p); minutesView(); });
 }
 
