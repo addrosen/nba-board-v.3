@@ -677,7 +677,7 @@ function injuriesView() {
             .map((r) => ({ r, d: r.dm[`${p.pid}:out`] })).filter((x) => x.d > 0.4).sort((a, b) => b.d - a.d).slice(0, 4);
           const state = c ? (c.live ? `<span class="tag ${c.call === "out" ? "out" : "in"}">called ${c.call}</span>` : `<span class="tag lock">call dropped: report changed</span>`) : "";
           return `<div class="inj-row"><span><b>${esc(p.name)}</b> ${state}</span>
-            <span class="num">${p.status ? `<span class="tag ${p.status === "out" ? "out" : ""}">${esc(p.status)}</span>` : p.rest_out ? '<span class="tag rest" title="He has rested every second night of a back-to-back so far. Treated as out until the team files its report; tap Plays to override.">B2B rest: assumed out</span>' : '<span class="meta">not listed</span>'}</span>
+            <span class="num">${p.status ? `<span class="tag ${p.status === "out" ? "out" : ""}">${esc(p.status)}</span>${p.carried ? '<span class="meta" title="His team hasn\'t filed tonight\'s report yet, so last night\'s status holds until it does."> last night\'s report</span>' : ""}` : p.rest_out ? '<span class="tag rest" title="He has rested every second night of a back-to-back so far. Treated as out until the team files its report; tap Plays to override.">B2B rest: assumed out</span>' : '<span class="meta">not listed</span>'}</span>
             <span class="num">${pct(p.p)}<span class="meta"> plays</span></span>
             <span class="acts">${t.locked ? "" : `
               ${p.p <= 0.03 && !c ? "" : `<button class="btn ${c && c.call === "out" && c.live ? "solid" : "danger"}" data-call="out" data-pid="${p.pid}" data-team="${team}" data-status="${esc(p.status)}" data-name="${esc(p.name)}">Out</button>`}
