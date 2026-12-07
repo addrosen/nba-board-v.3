@@ -257,6 +257,7 @@ a.hcard:hover .go i{transform:translateX(3px)}
 @media (max-width:900px){.home-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:600px){.home-cols{grid-template-columns:1fr}}
 /* Pull-Ups + Similar Team Profiles */
+details.fold summary{cursor:pointer;list-style:none}details.fold summary::-webkit-details-marker{display:none}details.fold[open] summary{margin-bottom:6px}details.fold[open] summary .mut{display:none}
 .puw{display:inline-flex;width:132px;height:16px;border-radius:4px;overflow:hidden;font-size:10px;font-weight:700;vertical-align:middle;box-shadow:0 0 0 1px var(--rule)}
 .puw i{font-style:normal;display:flex;align-items:center;justify-content:center;background:#E4EAEA;color:var(--soft);min-width:0}
 .puw i.t{background:#2F5D8A;color:#fff}
@@ -1924,8 +1925,8 @@ async function pullupsView() {
 }
 function puStudy() {
   const q = S.pu.study.quintiles;
-  return `<p class="note"><b>What holds up.</b> Pull-up threes mostly come from the shooter: his season rate predicted his next game better than his last 5 or 10. The defense nudges it: against the fifth of defenses where pull-ups make up the biggest share of opponents' threes, shooters took
-    <b>${sgn(q[4][1] - 1)}</b> vs their own rate; against the smallest-share fifth, <b>${sgn(q[0][1] - 1)}</b>. That share (the <b>×</b> factor, with ${S.pu.k_def} games of an average defense mixed in) is the number to use. Pull-up 3P% allowed didn't carry over from one half of a defense's games to the other and didn't move shooters' accuracy, so it's shown greyed out.</p>`;
+  return `<details class="note fold"><summary><b>What holds up:</b> the shooter drives pull-up volume; the defense nudges it by roughly ${sgn(q[0][1] - 1)} to ${sgn(q[4][1] - 1)}; pull-up 3P% allowed is noise. <span class="mut">More</span></summary>Pull-up threes mostly come from the shooter: his season rate predicted his next game better than his last 5 or 10. The defense nudges it: against the fifth of defenses where pull-ups make up the biggest share of opponents' threes, shooters took
+    <b>${sgn(q[4][1] - 1)}</b> vs their own rate; against the smallest-share fifth, <b>${sgn(q[0][1] - 1)}</b>. That share (the <b>×</b> factor, with ${S.pu.k_def} games of an average defense mixed in) is the number to use. Pull-up 3P% allowed didn't carry over from one half of a defense's games to the other and didn't move shooters' accuracy, so it's shown greyed out.</details>`;
 }
 function puTonight() {
   const team = S.puTeam || "", D = S.pu.defenses;
@@ -2039,8 +2040,8 @@ async function similarView() {
   simBind();
 }
 function simIntro() {
-  return `<p class="note"><b>How similar is measured.</b> Each defense's profile is what opponents' threes look like against it this season, on five traits: <b>corner 3PA</b> and <b>above-the-break C&amp;S 3PA</b> per 100 possessions, <b>pull-up share</b> of 3PA, the <b>top-of-the-key share</b> of above-the-break 3PA, and the <b>wide-open share</b>.
-    Each counts in proportion to how steady it's been for a defense from game to game (corner volume and wide-open share count most; top-of-key share least). Assisted corner makes move with corner volume, and C&amp;S share is the flip side of pull-up share, so those aren't counted twice. 3P% allowed is left out (mostly luck). <b>Match</b> = share of all 435 team pairs that are further apart (100 = the closest pair in the league).</p>`;
+  return `<details class="note fold"><summary><b>How similar is measured:</b> five traits of the threes a defense allows, each weighted by how steady it is; Match 100 = the closest pair in the league. <span class="mut">More</span></summary>Each defense's profile is what opponents' threes look like against it this season, on five traits: <b>corner 3PA</b> and <b>above-the-break C&amp;S 3PA</b> per 100 possessions, <b>pull-up share</b> of 3PA, the <b>top-of-the-key share</b> of above-the-break 3PA, and the <b>wide-open share</b>.
+    Each counts in proportion to how steady it's been for a defense from game to game (corner volume and wide-open share count most; top-of-key share least). Assisted corner makes move with corner volume, and C&amp;S share is the flip side of pull-up share, so those aren't counted twice. 3P% allowed is left out (mostly luck). <b>Match</b> = share of all 435 team pairs that are further apart (100 = the closest pair in the league).</details>`;
 }
 function simProfile(t) {
   const e = S.sim.teams[t];
@@ -2094,7 +2095,7 @@ function simTonight() {
   const games = (S.b.games || []).flatMap((g) => [[g.away, g.home], [g.home, g.away]]).filter(([, d]) => tg.games[d]);
   const card = ([off, def]) => {
     const e = tg.games[def], T = S.sim.teams[def];
-    const ps = e.players.filter((p) => p.t === off && p.g > 0);
+    const ps = e.players.filter((p) => p.t === off && p.g > 0 && (p.sea[0] ?? 0) >= BOARD_MIN);
     const th = `<tr><th style="text-align:left">Player</th><th>G</th><th>Min</th><th>C&amp;S 3PA</th><th>C&amp;S 3PM</th><th>PU 3PA</th><th>PU 3PM</th><th>3PM</th><th>${esc({ CS_3PA: "C&S 3PA", PU_3PA: "PU 3PA", FG3A: "3PA" }[stat])} per 36 vs season</th></tr>`;
     const cell = (p, c, eps) => { const v = p.vs[I[c]], s = p.sea[I[c]]; return `<td class="num ${trCls(v - s, eps)}">${f1(v)}<small class="mut">${f1(s)}</small></td>`; };
     const d36 = (p) => { const v = p.vs[I[stat]] / Math.max(p.vs[0], 1) * 36, s = p.sea[I[stat]] / Math.max(p.sea[0], 1) * 36; return v - s; };
@@ -2106,13 +2107,13 @@ function simTonight() {
         (open ? `<tr class="trd"><td colspan="9"><table class="nowrap"><tr><th style="text-align:left">Date</th><th>Opp</th><th>Min</th><th>C&amp;S A</th><th>C&amp;S M</th><th>PU A</th><th>PU M</th><th>3PA</th><th>3PM</th></tr>
           ${p.log.map((x) => `<tr><td style="text-align:left">${esc(x[0].replace("-", "/"))}</td>${x.slice(1).map((v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("")}</table></td></tr>` : "");
     }).join("");
-    const none = e.players.filter((p) => p.t === off && p.g === 0).map((p) => esc(p.n));
-    return `<div class="card" data-team="${off}"><h2>${off} @ ${def}${""}</h2>
+    const none = e.players.filter((p) => p.t === off && p.g === 0 && (p.sea[0] ?? 0) >= BOARD_MIN).map((p) => esc(p.n));
+    return `<div class="card" data-team="${off}"><h2>${off} vs ${def} defense</h2>
       <p class="sub">${def} plays like: ${e.comps.map(([c, s]) => `<b>${c}</b> <span class="mut">${s}</span>`).join(", ")} · ${simTags(def) || "no extreme traits"}</p>
       ${ps.length ? `<div class="scroll"><table class="nowrap trtable simtg">${th}${rows}</table></div>` : `<p class="meta">No ${off} player has faced those defenses yet.</p>`}
       ${none.length ? `<p class="meta" style="margin:6px 2px 0">Hasn't faced them: ${none.join(", ")}</p>` : ""}</div>`;
   };
-  return simIntro() + `<p class="note" style="background:#EEF2F1">For each team tonight: its players' games this season against the <b>5 defenses most like tonight's opponent</b>, per game, with his season average in small grey underneath (green / red = well above / below it). The last column takes minutes out: ${esc({ CS_3PA: "C&S 3PA", PU_3PA: "pull-up 3PA", FG3A: "3PA" }[stat])} per 36 against the look-alikes minus his season per 36, and sorts each team. Small samples (often 2–5 games), so read it as a lean. Tap a player for those games.</p>
+  return simIntro() + `<p class="note" style="background:#EEF2F1">For each team tonight: its players' games this season against the <b>5 defenses most like tonight's opponent</b>, per game, with his season average in small grey underneath (green / red = well above / below it). The last column takes minutes out: ${esc({ CS_3PA: "C&S 3PA", PU_3PA: "pull-up 3PA", FG3A: "3PA" }[stat])} per 36 against the look-alikes minus his season per 36, and sorts each team. Players averaging ${BOARD_MIN}+ minutes. Small samples (often 2–5 games), so read it as a lean. Tap a player for those games.</p>
     <p style="margin:0 0 10px"><span class="seg" id="simstat">${[["CS_3PA", "C&amp;S 3PA"], ["PU_3PA", "Pull-up 3PA"], ["FG3A", "All 3PA"]].map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === stat}">${l}</button>`).join("")}</span></p>
     ${games.map(card).join("") || `<div class="list"><div class="empty">No games tonight.</div></div>`}`;
 }
