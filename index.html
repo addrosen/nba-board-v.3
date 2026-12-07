@@ -2165,6 +2165,7 @@ function homeView() {
 function goTab(t) { S.tab = t; if (location.hash.slice(1) !== t) location.hash = t; closeMore(); render(); }
 window.addEventListener("hashchange", () => { const t = location.hash.slice(1) || "home"; if (t !== S.tab) { S.tab = t; closeMore(); render(); } });
 
+const MODE_TABS = new Set(["board", "funnels", "teams", "trends", "blowouts", "results"]);
 function render() {
   document.body.classList.toggle("home", S.tab === "home");
   if (S.tab === "home") {
@@ -2179,6 +2180,7 @@ function render() {
   const inMore = document.querySelector(`.more-menu button[data-tab="${S.tab}"]`);
   $("#more").classList.toggle("active", !!inMore);
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
+  $("#mode").style.display = MODE_TABS.has(S.tab) ? "" : "none";   // only where C&S vs all threes changes something
   (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => goTab(b.dataset.tab));
