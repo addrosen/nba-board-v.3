@@ -302,6 +302,11 @@ details.fold summary{cursor:pointer;list-style:none}details.fold summary::-webki
 .simtg td small{display:block}
 @media (max-width:720px){.sp{grid-template-columns:1fr 90px;grid-template-areas:"l v" "b b";gap:3px 8px}.sp .spl{grid-area:l}.sp .spv{grid-area:v}.sp .spbar{grid-area:b}}
 
+/* Similar Teams expanded player */
+.simdet tr.simsec td{padding-top:12px;font-family:Fraunces,Georgia,serif;font-weight:700;font-size:14px;color:var(--ink);border-bottom:1px solid var(--ink);text-align:left}
+.simdet tr.simsec:first-of-type td,.simdet tr:nth-child(2).simsec td{padding-top:6px}
+.simdet tr.simavg td{background:var(--wash)}
+.simdet tr.simseason td{border-top:2px solid var(--rule);color:var(--soft)}
 /* ---------- Box Score look ---------- */
 body{font-family:"IBM Plex Sans",system-ui,sans-serif;font-variation-settings:normal}
 .num,.exp,.mins,.rk{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;font-variation-settings:normal}
@@ -2151,19 +2156,18 @@ function simTonight() {
   const games = (S.b.games || []).flatMap((g) => [[g.away, g.home], [g.home, g.away]]).filter(([, d]) => tg.games[d]);
   const card = ([off, def]) => {
     const e = tg.games[def], T = S.sim.teams[def];
-    const ps = e.players.filter((p) => p.t === off && p.g > 0 && (p.sea[0] ?? 0) >= BOARD_MIN);
+    const ps = e.players.filter((p) => p.t === off && (p.g > 0 || p.h2g) && (p.sea[0] ?? 0) >= BOARD_MIN);
     const th = `<tr><th style="text-align:left">Player</th><th>G</th><th>Min</th><th>C&amp;S 3PA</th><th>C&amp;S 3PM</th><th>PU 3PA</th><th>PU 3PM</th><th>3PM</th><th>${esc({ CS_3PA: "C&S 3PA", PU_3PA: "PU 3PA", FG3A: "3PA" }[stat])} per 36 vs season</th></tr>`;
     const cell = (p, c, eps) => { const v = p.vs[I[c]], s = p.sea[I[c]]; return `<td class="num ${trCls(v - s, eps)}">${f1(v)}<small class="mut">${f1(s)}</small></td>`; };
-    const d36 = (p) => { const v = p.vs[I[stat]] / Math.max(p.vs[0], 1) * 36, s = p.sea[I[stat]] / Math.max(p.sea[0], 1) * 36; return v - s; };
-    ps.sort((a, b) => d36(b) - d36(a));
+    const d36 = (p) => { if (!p.g) return null; const v = p.vs[I[stat]] / Math.max(p.vs[0], 1) * 36, s = p.sea[I[stat]] / Math.max(p.sea[0], 1) * 36; return v - s; };
+    ps.sort((a, b) => (d36(b) ?? -99) - (d36(a) ?? -99));
     const rows = ps.map((p) => {
       const open = S.simOpen.has(`p${p.pid}`), dd = d36(p);
-      return `<tr data-simp="p${p.pid}" data-tp="${p.pid}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(p.n)}</b>${p.st && !/^avail/i.test(p.st) ? `<span class="tag">${esc(p.st)}</span>` : ""}</td><td class="num">${p.g}</td>
-        ${cell(p, "MIN", 3)}${cell(p, "CS_3PA", 0.7)}${cell(p, "CS_3PM", 0.4)}${cell(p, "PU_3PA", 0.7)}${cell(p, "PU_3PM", 0.4)}${cell(p, "FG3M", 0.5)}<td class="num ${trCls(dd, 0.6)}"><b>${trSigned(dd, 1)}</b></td></tr>` +
-        (open ? `<tr class="trd"><td colspan="9"><table class="nowrap"><tr><th style="text-align:left">Date</th><th>Opp</th><th>Min</th><th>C&amp;S A</th><th>C&amp;S M</th><th>PU A</th><th>PU M</th><th>3PM</th><th>3PA</th></tr>
-          ${p.log.map((x) => `<tr><td style="text-align:left">${esc(x[0].replace("-", "/"))}</td>${[...x.slice(1, 7), x[8], x[7]].map((v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("")}</table></td></tr>` : "");
+      return `<tr data-simp="p${p.pid}" data-tp="${p.pid}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(p.n)}</b>${p.st && !/^avail/i.test(p.st) ? `<span class="tag">${esc(p.st)}</span>` : ""}${p.h2g ? `<small>${p.h2g} game${p.h2g > 1 ? "s" : ""} vs ${def} this season</small>` : ""}</td><td class="num">${p.g}</td>
+        ${cell(p, "MIN", 3)}${cell(p, "CS_3PA", 0.7)}${cell(p, "CS_3PM", 0.4)}${cell(p, "PU_3PA", 0.7)}${cell(p, "PU_3PM", 0.4)}${cell(p, "FG3M", 0.5)}<td class="num ${dd == null ? "" : trCls(dd, 0.6)}"><b>${dd == null ? "–" : trSigned(dd, 1)}</b></td></tr>` +
+        (open ? `<tr class="trd"><td colspan="9">${simDetail(p, def, e.comps.map(([c]) => c))}</td></tr>` : "");
     }).join("");
-    const none = e.players.filter((p) => p.t === off && p.g === 0 && (p.sea[0] ?? 0) >= BOARD_MIN).map((p) => esc(p.n));
+    const none = e.players.filter((p) => p.t === off && p.g === 0 && !p.h2g && (p.sea[0] ?? 0) >= BOARD_MIN).map((p) => esc(p.n));
     return `<div class="card" data-team="${off}"><h2>${off} vs ${def} defense</h2>
       <p class="sub">${def} plays like: ${e.comps.map(([c, s]) => `<b>${c}</b> <span class="mut">${s}</span>`).join(", ")} · ${simTags(def) || "no extreme traits"}</p>
       ${ps.length ? `<div class="scroll"><table class="nowrap trtable simtg">${th}${rows}</table></div>` : `<p class="meta">No ${off} player has faced those defenses yet.</p>`}
@@ -2172,10 +2176,25 @@ function simTonight() {
   const pick = games.find(([off]) => off === S.simPick);
   const picker = `<div class="simgames">${(S.b.games || []).map((g) => `<div class="simgame"><div class="sgh"><span><b>${g.away}</b> @ <b>${g.home}</b></span><span>${esc(tipLocal(g))}</span></div>
     <div class="sgb">${[[g.away, g.home], [g.home, g.away]].map(([off, def]) => `<button type="button" data-simpick="${off}" aria-pressed="${pick && pick[0] === off}" ${tg.games[def] ? "" : "disabled"}><span class="tdot sm" style="background:${tcol(off)[0]}"></span>${off}<small>vs ${def} look-alikes</small></button>`).join("")}</div></div>`).join("")}</div>`;
-  return simIntro() + `<p class="note" style="background:var(--wash)">Pick a team below to see its players' games this season against the <b>5 defenses most like tonight's opponent</b>, per game, with his season average in small grey underneath (green / red = well above / below it). The last column takes minutes out: ${esc({ CS_3PA: "C&S 3PA", PU_3PA: "pull-up 3PA", FG3A: "3PA" }[stat])} per 36 against the look-alikes minus his season per 36, and sorts the team. Players averaging ${BOARD_MIN}+ minutes. Small samples (often 2–5 games), so read it as a lean. Tap a player for those games.</p>
+  return simIntro() + `<p class="note" style="background:var(--wash)">Pick a team below to see its players' games this season against the <b>5 defenses most like tonight's opponent</b>, per game, with his season average in small grey underneath (green / red = well above / below it). The last column takes minutes out: ${esc({ CS_3PA: "C&S 3PA", PU_3PA: "pull-up 3PA", FG3A: "3PA" }[stat])} per 36 against the look-alikes minus his season per 36, and sorts the team. Players averaging ${BOARD_MIN}+ minutes. Small samples (often 2–5 games), so read it as a lean. Tap a player for those games, plus his games against tonight's opponent itself if they've met this season.</p>
     ${games.length ? picker : `<div class="list"><div class="empty">No games tonight.</div></div>`}
     ${pick ? `<p style="margin:0 0 10px"><span class="seg" id="simstat">${[["CS_3PA", "C&amp;S 3PA"], ["PU_3PA", "Pull-up 3PA"], ["FG3A", "All 3PA"]].map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === stat}">${l}</button>`).join("")}</span></p>` + card(pick)
       : games.length ? `<p class="meta">Tap a team to see how its players have done against defenses like tonight's opponent.</p>` : ""}`;
+}
+/* Expanded player: his games vs the look-alikes, then vs tonight's opponent itself (head-to-head), then his season line */
+function simDetail(p, def, comps) {
+  const ord = [0, 3, 4, 5, 6, 2, 1];                       // MIN, C&S A, C&S M, PU A, PU M, 3PM, 3PA from the MIN,FG3A,FG3M,CS..,PU.. arrays
+  const avg = (label, arr, cls) => `<tr class="${cls}"><td style="text-align:left" colspan="2"><b>${label}</b></td>${ord.map((i) => `<td class="num"><b>${arr && arr[i] != null ? f1(arr[i]) : "–"}</b></td>`).join("")}</tr>`;
+  const logRows = (log) => log.map((x) => `<tr><td style="text-align:left">${esc(x[0].replace("-", "/"))}</td>${[...x.slice(1, 7), x[8], x[7]].map((v, i) => `<td class="${i ? "num" : ""}">${v == null ? "–" : esc(v)}</td>`).join("")}</tr>`).join("");
+  const sec = (title) => `<tr class="simsec"><td colspan="9">${title}</td></tr>`;
+  const head = `<tr><th style="text-align:left">Date</th><th>Opp</th><th>Min</th><th>C&amp;S A</th><th>C&amp;S M</th><th>PU A</th><th>PU M</th><th>3PM</th><th>3PA</th></tr>`;
+  const pu = (p.h2log || []).some((x) => x[5] == null) ? `<p class="meta" style="margin:6px 2px 0">– = no pull-up data for that game; the pull-up average skips it.</p>` : "";
+  return `<table class="nowrap simdet">${head}
+    ${sec(`vs ${esc(def)} itself · head-to-head`)}
+    ${p.h2g ? avg(`Avg, ${p.h2g} game${p.h2g > 1 ? "s" : ""}`, p.h2, "simavg") + logRows(p.h2log) : `<tr><td colspan="9" class="mut" style="text-align:left">Hasn't played ${esc(def)} yet this season.</td></tr>`}
+    ${sec(`vs ${esc(def)} look-alikes · ${comps.map(esc).join(", ")}`)}
+    ${p.g ? avg(`Avg, ${p.g} game${p.g > 1 ? "s" : ""}`, p.vs, "simavg") + logRows(p.log) : `<tr><td colspan="9" class="mut" style="text-align:left">Hasn't played any of them yet.</td></tr>`}
+    ${avg("Season avg", p.sea, "simavg simseason")}</table>${pu}`;
 }
 function simBind() {
   document.querySelectorAll("#simview button").forEach((b) => b.onclick = () => { S.simView = b.dataset.v; S.simOpen.clear(); similarView(); });
