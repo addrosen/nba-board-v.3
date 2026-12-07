@@ -24,7 +24,7 @@ header{padding:22px 0 10px;display:flex;align-items:flex-end;justify-content:spa
 h1{margin:0;font-weight:800;font-size:44px;line-height:.95;letter-spacing:-.01em;font-variation-settings:"wdth" 64}
 h1 small{display:block;font-size:15px;font-weight:500;letter-spacing:0;color:var(--soft);font-variation-settings:"wdth" 100;margin-top:6px}
 .tabs{display:flex;gap:4px;background:#DFE6E6;border-radius:999px;padding:4px;flex-wrap:wrap}
-.tabs button{border:0;background:transparent;padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:600}
+.tabs button{border:0;background:transparent;padding:7px 11px;border-radius:999px;cursor:pointer;font-weight:600}
 .tabs button[aria-selected=true]{background:var(--ink);color:#fff}
 .more{position:relative}
 .more-btn .caret{font-size:11px;opacity:.7}
@@ -237,6 +237,48 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
 .rsrow{padding:8px 0;border-top:1px solid var(--rule)} .card h2+.rsrow{border-top:0}
 .rschip{display:inline-block;margin:4px 6px 0 0;padding:2px 8px;border-radius:999px;background:#ECE6F5;color:#5B3F8C;font-size:13px}
 @media (max-width:720px){.mntable td,.mntable th{padding:4px 4px}.mntable td.pl{white-space:normal;max-width:130px;font-size:14px}}
+/* ---------- Home ---------- */
+body.home .controls{display:none}
+.home-intro{margin:4px 0 18px;color:var(--soft);font-size:15px;max-width:640px}
+.home-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+.home-col{display:flex;flex-direction:column;gap:12px;--acc:var(--net)}
+.home-col.c2{--acc:#2F5D8A} .home-col.c3{--acc:#5B3F8C}
+.home-col>h2{margin:0 0 2px;padding-bottom:7px;border-bottom:2px solid var(--acc);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--soft)}
+.home-col>h2 span{display:block;text-transform:none;letter-spacing:0;font-weight:500;font-size:12px;color:var(--faint);margin-top:2px}
+a.hcard{display:block;text-decoration:none;color:inherit;background:var(--sheet);border-radius:var(--r);box-shadow:0 0 0 1px var(--rule);padding:15px 16px 13px;border-top:3px solid var(--acc);transition:transform .15s ease,box-shadow .15s ease}
+a.hcard:hover{transform:translateY(-2px);box-shadow:0 0 0 1px var(--rule),0 10px 24px rgba(22,33,43,.10)}
+a.hcard h3{margin:0 0 6px;font-weight:800;font-size:23px;line-height:1;font-variation-settings:"wdth" 72;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+a.hcard h3 small{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);background:#E4EAEA;padding:2px 6px;border-radius:4px;font-variation-settings:"wdth" 100;white-space:nowrap}
+a.hcard p{margin:0 0 10px;color:var(--soft);font-size:14px;line-height:1.5}
+a.hcard .go{font-weight:700;font-size:13px;color:var(--acc)}
+a.hcard .go i{font-style:normal;display:inline-block;transition:transform .15s ease}
+a.hcard:hover .go i{transform:translateX(3px)}
+@media (prefers-reduced-motion:reduce){a.hcard,a.hcard .go i{transition:none}a.hcard:hover{transform:none}}
+@media (max-width:900px){.home-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.home-cols{grid-template-columns:1fr}}
+/* Pull-Ups + Similar Team Profiles */
+.puw{display:inline-flex;width:132px;height:16px;border-radius:4px;overflow:hidden;font-size:10px;font-weight:700;vertical-align:middle;box-shadow:0 0 0 1px var(--rule)}
+.puw i{font-style:normal;display:flex;align-items:center;justify-content:center;background:#E4EAEA;color:var(--soft);min-width:0}
+.puw i.t{background:#2F5D8A;color:#fff}
+.schip{display:inline-block;margin:2px 5px 2px 0;padding:1px 8px;border-radius:999px;background:#E4EAEA;font-size:12px;font-weight:600;color:var(--ink)}
+.simprof{display:grid;gap:5px}
+.sp{display:grid;grid-template-columns:minmax(150px,260px) minmax(120px,1fr) 92px;gap:10px;align-items:center;font-size:13px}
+.sp.info{opacity:.75}
+.sp .spl{color:var(--ink)}
+.spbar{position:relative;height:10px;background:#EEF2F1;border-radius:5px}
+.spbar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--faint)}
+.spbar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.spv{text-align:right}
+.simlist{width:100%;border-collapse:collapse}
+.simlist td{padding:7px 6px;border-top:1px solid var(--rule);vertical-align:middle}
+.simlist tr:first-child td{border-top:0}
+.simlist td.rk{color:var(--faint);font-weight:700;width:28px}
+.simlist tr.top5 td{background:#F3F8F6}
+.simcmp td,.simcmp th{padding:3px 10px}
+.simcmp tr.mutrow td{color:var(--soft)}
+.simall td.sep{border-left:2px solid var(--rule)}
+.simtg td small{display:block}
+@media (max-width:720px){.sp{grid-template-columns:1fr 90px;grid-template-areas:"l v" "b b";gap:3px 8px}.sp .spl{grid-area:l}.sp .spv{grid-area:v}.sp .spbar{grid-area:b}}
 </style>
 </head>
 <body>
@@ -244,9 +286,12 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
 <header>
   <h1>Catch &amp; Shoot<small id="sub">Board 3 · loading…</small></h1>
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="board" aria-selected="true">Board</button>
+    <button role="tab" data-tab="home" aria-selected="true">Home</button>
+    <button role="tab" data-tab="board" aria-selected="false">Board</button>
     <button role="tab" data-tab="funnels" aria-selected="false">Funnels</button>
     <button role="tab" data-tab="defense" aria-selected="false">Zone Defense</button>
+    <button role="tab" data-tab="pullups" aria-selected="false">Pull-Ups</button>
+    <button role="tab" data-tab="similar" aria-selected="false">Similar Team Profiles</button>
     <button role="tab" data-tab="teams" aria-selected="false">Bottom 5</button>
     <button role="tab" data-tab="cards" aria-selected="false">Team Cards</button>
     <button role="tab" data-tab="trends" aria-selected="false">3PT Trends</button>
@@ -279,7 +324,7 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
 "use strict";
 const REPO = "addrosen/nba-board-v.3";
 const TOKEN_KEY = "nba3-gh-token";
-const S = { tab: "board", mode: "cs", sort: "exp", game: "all", q: "", date: null, b: null, results: null,
+const S = { tab: "home", mode: "cs", sort: "exp", game: "all", q: "", date: null, b: null, results: null,
             calls: {}, callsSha: null, open: new Set(), defSort: ["cdef", -1], showUnlikely: false,
             teams: null, tdef: null, team: null, topp: "all", b5: "cx", topen: new Set(), tsort: null, ddef: null, doff: null, dsort: null, dopen: new Set(), obTeam: "all", obMin: {}, ob: null, obDef: "both", obSeason: "both", obTier: "all", obSort: ["cs_a", -1], obOpen: new Set(), minOv: {},
             form: null, tc: null, tcDocs: {} };
@@ -1861,16 +1906,281 @@ function tintAll() {
     .observe(document.getElementById("view"), { childList: true, subtree: true });
 })();
 
+/* ---------- Pull-Ups: defenses that give up pull-up threes, and who takes them (pullups.py) ---------- */
+const puTh = (st, key, l, left) => `<th data-sk="${key}"${left ? ' style="text-align:left"' : ""}>${l}${st[0] === key ? (st[1] < 0 ? " ↓" : " ↑") : ""}</th>`;
+const puSort = (list, st, kf) => { const f = kf[st[0]] || kf[Object.keys(kf)[0]]; return list.sort((a, b) => { const x = f(a), y = f(b); if (typeof x === "string") return st[1] * x.localeCompare(y); return st[1] * ((x ?? -1e9) - (y ?? -1e9)); }); };
+const puFac = (f) => f == null ? "–" : `<span class="pill ${f >= 1.06 ? "hot" : f <= 0.94 ? "cold" : ""}">×${f.toFixed(2)}</span>`;
+const puWhere = (w) => w ? `<span class="puw" title="left wing / top / right wing"><i style="flex:${w[0]}">${Math.round(100 * w[0])}</i><i class="t" style="flex:${w[1]}">${Math.round(100 * w[1])}</i><i style="flex:${w[2]}">${Math.round(100 * w[2])}</i></span>` : "–";
+async function pullupsView() {
+  if (!S.pu) { try { S.pu = await getJSON("data/pullups.json"); } catch (e) { S.pu = false; } }
+  S.puView = S.puView || "tonight"; S.puOpen = S.puOpen || new Set();
+  const seg = (id, cur, opts) => `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
+  $("#viewctl").innerHTML = seg("puview", S.puView, [["tonight", "Tonight"], ["defenses", "Defenses"], ["shooters", "Shooters"]]) +
+    (S.puView !== "defenses" ? ` <select id="puteam" aria-label="Team"><option value="">All teams</option>${(S.puView === "tonight" ? Object.keys(tonightOpp()).sort() : ALL_TEAMS).map((t) => `<option value="${t}">${t}</option>`).join("")}</select>` : "");
+  if (!S.pu) { $("#view").innerHTML = `<div class="list"><div class="empty">No pull-up file yet. It's built on the next run at home (pullups.py).</div></div>`; return puBind(); }
+  const sel = $("#puteam"); if (sel) sel.value = S.puTeam || "";
+  $("#view").innerHTML = S.puView === "tonight" ? puTonight() : S.puView === "defenses" ? puDefenses() : puShooters();
+  puBind();
+}
+function puStudy() {
+  const q = S.pu.study.quintiles;
+  return `<p class="note"><b>What holds up.</b> Pull-up threes mostly come from the shooter: his season rate predicted his next game better than his last 5 or 10. The defense nudges it: against the fifth of defenses where pull-ups make up the biggest share of opponents' threes, shooters took
+    <b>${sgn(q[4][1] - 1)}</b> vs their own rate; against the smallest-share fifth, <b>${sgn(q[0][1] - 1)}</b>. That share (the <b>×</b> factor, with ${S.pu.k_def} games of an average defense mixed in) is the number to use. Pull-up 3P% allowed didn't carry over from one half of a defense's games to the other and didn't move shooters' accuracy, so it's shown greyed out.</p>`;
+}
+function puTonight() {
+  const team = S.puTeam || "", D = S.pu.defenses;
+  let list = (S.b ? rowsNow() : []).filter((r) => r.p_play >= 0.03 && (!team || r.team === team)).map((r) => {
+    const s = S.pu.shooters[r.pid]; if (!s || s.gp < 3 || (s.pg ?? 0) < (team ? 0.1 : 0.8)) return null;
+    const d = D[r.opp] || {}, fac = d.fac ?? 1, ea = (s.pm || 0) * r.min * fac, em = ea * (s.proj ?? S.pu.lg_pct);
+    return { r, s, d, fac, ea, em, p1: pAtLeast(em, 1), p2: pAtLeast(em, 2) };
+  }).filter(Boolean);
+  const st = S.puSortT || ["ea", -1];
+  puSort(list, st, { ea: (x) => x.ea, em: (x) => x.em, name: (x) => x.r.name, min: (x) => x.r.min, pg: (x) => x.s.pg, l10: (x) => x.s.l10, share: (x) => x.s.share, pct: (x) => x.s.proj, fac: (x) => x.fac, p1: (x) => x.p1, p2: (x) => x.p2 });
+  const th = (k, l, left) => puTh(st, k, l, left);
+  const rows = list.map(({ r, s, d, fac, ea, em, p1, p2 }) => {
+    const open = S.puOpen.has(`t${r.pid}`);
+    return `<tr data-pu="t${r.pid}" data-tp="${r.pid}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(r.name)}</b>${r.status && !/^avail/i.test(r.status) ? `<span class="tag">${esc(r.status)}</span>` : ""}<small>${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)}</small></td>
+      <td class="num">${f1(r.min)}</td><td class="num">${f1(s.pg)}<small class="mut">${s.gp} g</small></td><td class="num">${f1(s.l10)}</td><td class="num">${pct(s.share)}</td>
+      <td class="num">${pct(s.proj, 1)}<small class="mut">${s.a} att</small></td><td class="num">${puFac(fac)}<small class="mut">${d.rk_fac ? ordinal(d.rk_fac) : ""}</small></td>
+      <td class="num"><b>${f2(ea)}</b></td><td class="num"><b>${f2(em)}</b></td><td class="num">${pct(p1)}</td><td class="num">${pct(p2)}</td></tr>` +
+      (open ? `<tr class="trd"><td colspan="11">${puDetail(r.pid, r.opp)}</td></tr>` : "");
+  }).join("");
+  return puStudy() + `<p class="note" style="background:#EEF2F1">Exp PU 3PA = his pull-up 3PA per minute this season × tonight's projected minutes × the opponent's ×. Exp makes use his pull-up 3P% blended with last season and the league (one season of pull-ups says little about accuracy). 1+ / 2+ = chance of at least that many pull-up makes. ${team ? "All players on the team." : "Players averaging 0.8+ pull-up 3PA."} Tap a player for his last 10 and the defense.</p>
+    ${list.length ? `<div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable putable" id="putable"><tr>${th("name", "Player", 1)}${th("min", "Proj min")}${th("pg", "PU 3PA/g")}${th("l10", "L10")}${th("share", "Share of 3PA")}${th("pct", "PU 3P%")}${th("fac", "Opp ×")}${th("ea", "Exp PU 3PA")}${th("em", "Exp PU 3PM")}${th("p1", "1+")}${th("p2", "2+")}</tr>${rows}</table></div>`
+      : `<div class="list"><div class="empty">No pull-up shooters on tonight's board.</div></div>`}`;
+}
+function puDetail(pid, opp) {
+  const s = S.pu.shooters[pid], d = opp ? S.pu.defenses[opp] : null;
+  const log = s ? `<table class="nowrap"><tr><th style="text-align:left">Date</th><th>Opp</th><th>Min</th><th>PU 3PA</th><th>PU 3PM</th><th>All 3PA</th></tr>
+    ${s.log.map(([dt, o, m, a, mk, t3]) => `<tr><td style="text-align:left">${esc(dt.replace("-", "/"))}</td><td>${esc(o)}</td><td class="num">${m}</td><td class="num ${trCls(a - s.pg, 1)}"><b>${a}</b></td><td class="num">${mk}</td><td class="num">${t3}</td></tr>`).join("")}</table>` : "";
+  const pp = s ? `<p><b>${esc(s.n)}</b>: ${f1(s.pg)} pull-up 3PA a game (${pct(s.share)} of his threes), ${pct(s.pct, 1)} this season${s.last_pct != null ? `, ${pct(s.last_pct, 1)} last season on ${s.last_a}` : ""}. Last 10: ${f1(s.l10)} a game${s.l10_pct != null ? ` at ${pct(s.l10_pct, 1)}` : ""}. Runs ${f1(s.pnr)} pick-and-roll possessions a game.${s.top != null ? ` About ${pct(s.top)} of his pull-ups come from the top of the key (estimate).` : ""}</p>` : "";
+  const dd = d ? `<p><b>${esc(opp)} defense</b>: pull-ups are ${pct(d.share, 1)} of the threes it allows (${ordinal(d.rk_fac)} most; league ${pct(S.pu.lg_share, 1)}), last 10 ${pct(d.l10_share, 1)}. ${f1(d.pu_pg)} a game, ${d.adj != null ? sgn(d.adj - 1) : "–"} vs what those offenses usually take. Opponents' pull-ups by area (est.): ${puWhere(d.where)}</p>
+    <p class="meta" style="margin-bottom:4px">Most pull-up 3s against ${esc(opp)} this season</p><p class="glog">${d.vs.map(([, n, t, g, a, m]) => `${esc(n)} <span class="mut">${esc(t)}</span> <b>${a}</b>-${m}${g > 1 ? ` <span class="mut">(${g} g)</span>` : ""}`).join(" · ")}</p>` : "";
+  return `<div class="trdet"><div>${pp}${log}</div><div>${dd}</div></div>`;
+}
+function puDefenses() {
+  const opp = tonightOpp(), D = S.pu.defenses;
+  let list = Object.entries(D).map(([t, d]) => ({ t, d }));
+  const st = S.puSortD || ["fac", -1];
+  puSort(list, st, { fac: (x) => x.d.fac, t: (x) => x.t, share: (x) => x.d.share, l10: (x) => x.d.l10_share, pg: (x) => x.d.pu_pg, p100: (x) => x.d.pu_p100, adj: (x) => x.d.adj, pct: (x) => x.d.pct, pnr: (x) => x.d.pnr, top: (x) => x.d.top_pg });
+  const th = (k, l, left) => puTh(st, k, l, left);
+  const rows = list.map(({ t, d }) => {
+    const open = S.puOpen.has(`d${t}`);
+    const o = opp[t];
+    return `<tr data-pu="d${t}" data-def="${t}" class="${open || o ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(t)}</b>${o ? ` <span class="meta">vs ${esc(o)} tonight</span>` : ""}</td>
+      <td class="num">${puFac(d.fac)}</td><td class="num">${pct(d.share, 1)}<small class="mut">${ordinal(d.rk_fac)}</small></td><td class="num">${pct(d.l10_share, 1)}</td>
+      <td class="num">${f1(d.pu_pg)}</td><td class="num">${f1(d.pu_p100)}</td><td class="num ${trCls((d.adj ?? 1) - 1, 0.05)}">${d.adj != null ? sgn(d.adj - 1) : "–"}</td>
+      <td class="num mut">${pct(d.pct, 1)}</td><td class="num">${pct(d.pnr, 1)}</td><td class="num">${f1(d.top_pg)}</td><td>${puWhere(d.where)}</td></tr>` +
+      (open ? `<tr class="trd"><td colspan="11">${puDefPanel(t, o)}</td></tr>` : "");
+  }).join("");
+  return puStudy() + `<p class="note" style="background:#EEF2F1"><b>Share</b> = pull-ups as a share of the threes opponents took (league ${pct(S.pu.lg_share, 1)}). <b>Vs usual</b> = pull-ups allowed vs what those same offenses take against everyone else, so a defense that drew Luka twice isn't blamed for it. <b>P&amp;R BH</b> = share of possessions finished by the pick-and-roll ball-handler (drop coverage tends to show up here and in pull-up share). <b>Top /g</b> and <b>L wing / top / R wing</b> are estimates (NBA.com doesn't tag single shots as pull-ups). Tap a team for who's hurt it and who it sees tonight.</p>
+    <div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable" id="pudtable"><tr>${th("t", "Defense", 1)}${th("fac", "×")}${th("share", "Share")}${th("l10", "Share L10")}${th("pg", "PU 3PA/g")}${th("p100", "/100")}${th("adj", "Vs usual")}${th("pct", "PU 3P%")}${th("pnr", "P&amp;R BH")}${th("top", "Top /g")}<th>L wing / top / R wing</th></tr>${rows}</table></div>`;
+}
+function puDefPanel(t, o) {
+  const d = S.pu.defenses[t];
+  const vs = `<p class="meta" style="margin-bottom:4px">Most pull-up 3s against ${esc(t)} this season (attempts-makes)</p><p class="glog">${d.vs.map(([, n, tm, g, a, m]) => `${esc(n)} <span class="mut">${esc(tm)}</span> <b>${a}</b>-${m}${g > 1 ? ` <span class="mut">(${g} g)</span>` : ""}`).join(" · ")}</p>`;
+  let facing = "";
+  if (o && S.b) {
+    const ps = rowsNow().filter((r) => r.team === o && r.p_play >= 0.03).map((r) => ({ r, s: S.pu.shooters[r.pid] })).filter((x) => x.s && x.s.pg >= 0.3).sort((a, b) => b.s.pg - a.s.pg);
+    facing = `<p class="meta" style="margin-bottom:4px">${esc(o)} pull-up shooters tonight (season PU 3PA/g → tonight with ×${f2(d.fac)})</p><p class="glog">${ps.map(({ r, s }) => `${esc(r.name)} <b>${f1(s.pg)}</b> → ${f2(s.pm * r.min * d.fac)}`).join(" · ") || "none"}</p>`;
+  }
+  return `<div class="trdet"><div>${vs}</div><div>${facing}<p>Pull-ups are ${pct(d.share, 1)} of opponents' threes (${pct(d.l10_share, 1)} last 10). ${pct(d.pct, 1)} of them have gone in, which says little. ${d.pnr != null ? `${pct(d.pnr, 1)} of its possessions are finished by the P&amp;R ball-handler (${ordinal(d.rk_pnr)} most).` : ""}</p></div></div>`;
+}
+function puShooters() {
+  const team = S.puTeam || "";
+  let list = Object.entries(S.pu.shooters).map(([pid, s]) => ({ pid, s })).filter(({ s }) => team ? s.t === team : (s.gp >= 5 && s.pg >= 1));
+  const st = S.puSortS || ["pg", -1];
+  puSort(list, st, { pg: (x) => x.s.pg, name: (x) => x.s.n, t: (x) => x.s.t, gp: (x) => x.s.gp, min: (x) => x.s.min, l10: (x) => x.s.l10, l5: (x) => x.s.l5, share: (x) => x.s.share, pct: (x) => x.s.pct, last: (x) => x.s.last_pct, proj: (x) => x.s.proj, pnr: (x) => x.s.pnr, top: (x) => x.s.top });
+  const th = (k, l, left) => puTh(st, k, l, left);
+  const opp = tonightOpp();
+  const rows = list.map(({ pid, s }) => {
+    const open = S.puOpen.has(`s${pid}`);
+    return `<tr data-pu="s${pid}" data-team="${esc(s.t)}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(s.n)}</b>${opp[s.t] ? `<small>tonight vs ${esc(opp[s.t])}</small>` : ""}</td><td style="text-align:left">${esc(s.t)}</td>
+      <td class="num">${s.gp}</td><td class="num">${f1(s.min)}</td><td class="num"><b>${f1(s.pg)}</b></td><td class="num ${trCls((s.l10 ?? 0) - s.pg, 0.8)}">${f1(s.l10)}</td><td class="num ${trCls((s.l5 ?? 0) - s.pg, 1)}">${f1(s.l5)}</td>
+      <td class="num">${pct(s.share)}</td><td class="num">${pct(s.pct, 1)}<small class="mut">${s.m}/${s.a}</small></td><td class="num">${s.last_pct != null ? pct(s.last_pct, 1) : "–"}<small class="mut">${s.last_a ? s.last_a + " att" : ""}</small></td>
+      <td class="num">${pct(s.proj, 1)}</td><td class="num">${f1(s.pnr)}</td><td class="num">${pct(s.top)}</td></tr>` +
+      (open ? `<tr class="trd"><td colspan="13">${puDetail(pid, opp[s.t])}</td></tr>` : "");
+  }).join("");
+  return `<p class="note">Every player's pull-up threes this season (NBA.com tracking). <b>L10 / L5</b> are colored when well off his season rate, but the season rate is the better guide (it beat recent form in testing). <b>Proj</b> = the 3P% Board 3 uses: this season blended with last season and the league. <b>P&amp;R</b> = pick-and-roll ball-handler possessions a game. <b>Top</b> = estimated share of his pull-ups from the top of the key. ${team ? "All players on the team." : "Players with 5+ games and 1+ pull-up 3PA a game; pick a team for everyone."} Tap a player for his last 10.</p>
+    <div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable" id="pustable"><tr>${th("name", "Player", 1)}${th("t", "Team", 1)}${th("gp", "G")}${th("min", "Min")}${th("pg", "PU 3PA/g")}${th("l10", "L10")}${th("l5", "L5")}${th("share", "Share of 3PA")}${th("pct", "PU 3P%")}${th("last", "Last season")}${th("proj", "Proj")}${th("pnr", "P&amp;R")}${th("top", "Top")}</tr>${rows}</table></div>`;
+}
+function puBind() {
+  document.querySelectorAll("#puview button").forEach((b) => b.onclick = () => { S.puView = b.dataset.v; S.puTeam = ""; pullupsView(); });
+  const sel = $("#puteam"); if (sel) sel.onchange = (e) => { S.puTeam = e.target.value; pullupsView(); };
+  const key = { tonight: "puSortT", defenses: "puSortD", shooters: "puSortS" }[S.puView];
+  $("#view").querySelectorAll("th[data-sk]").forEach((th) => th.onclick = () => {
+    const k = th.dataset.sk, cur = S[key] || [{ tonight: "ea", defenses: "fac", shooters: "pg" }[S.puView], -1];
+    S[key] = [k, cur[0] === k ? -cur[1] : (["name", "t"].includes(k) ? 1 : -1)]; pullupsView();
+  });
+  $("#view").querySelectorAll("tr[data-pu]").forEach((tr) => tr.onclick = () => { const k = tr.dataset.pu; S.puOpen.has(k) ? S.puOpen.delete(k) : S.puOpen.add(k); pullupsView(); });
+}
+
+/* ---------- Similar Team Profiles: defenses that give up the same kind of threes (similar.py) ---------- */
+const SIM_LBL = { fg3a: "3PA allowed /100", corner: "Corner 3PA /100", atb_cs: "Above-break C&S 3PA /100", pu_share: "Pull-up share of 3PA", pu_top: "Top-of-key pull-ups /g (est.)",
+  top: "Top of key share of above-break 3PA", wo: "Wide-open share of 3PA", ast_share: "Assisted share of made 3s", ast_c: "Assisted corner 3PM /100", pct: "3P% allowed" };
+const SIM_SHORT = { fg3a: "3PA/100", corner: "Corner/100", atb_cs: "ATB C&S/100", pu_share: "Pull-up share", pu_top: "Top PU/g", top: "Top share", wo: "Wide open", ast_share: "Assisted", ast_c: "Ast corner/100", pct: "3P%" };
+const SIM_PCT = new Set(["pu_share", "top", "wo", "ast_share", "pct"]);
+const SIM_IN = new Set(["corner", "atb_cs", "pu_share", "top", "wo"]);
+const simFmt = (k, v) => v == null ? "–" : SIM_PCT.has(k) ? pct(v, 1) : f1(v);
+const simShade = (z) => z == null ? "" : `background:${z > 0 ? `rgba(14,122,104,${Math.min(0.42, 0.14 * z)})` : `rgba(91,63,140,${Math.min(0.36, -0.12 * z)})`}`;
+const simScore = (s) => `<span class="pill ${s >= 90 ? "hot" : ""}">${s}</span>`;
+const simWhy = (shared, differs) => (shared.length ? shared.map((x) => `<span class="schip">${esc(x)}</span>`).join("") : `<span class="mut">close across the board, nothing extreme</span>`) +
+  (differs.length ? ` <span class="meta">· differs on ${differs.map((k) => esc(SIM_SHORT[k].toLowerCase())).join(", ")}</span>` : "");
+async function similarView() {
+  if (!S.sim) { try { S.sim = await getJSON("data/similar.json"); } catch (e) { S.sim = false; } }
+  S.simView = S.simView || "tonight"; S.simOpen = S.simOpen || new Set();
+  if (!S.simTeam) S.simTeam = Object.keys(tonightOpp()).sort()[0] || "ATL";
+  const seg = (id, cur, opts) => `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
+  $("#viewctl").innerHTML = seg("simview", S.simView, [["tonight", "Tonight"], ["team", "By team"], ["pairs", "Closest pairs"], ["all", "All profiles"]]) +
+    (S.simView === "team" ? ` <select id="simteam" aria-label="Team">${ALL_TEAMS.map((t) => `<option value="${t}">${t}</option>`).join("")}</select>` : "");
+  if (!S.sim) { $("#view").innerHTML = `<div class="list"><div class="empty">No profile file yet. It's built on the next run at home (similar.py).</div></div>`; return simBind(); }
+  const sel = $("#simteam"); if (sel) sel.value = S.simTeam;
+  $("#view").innerHTML = ({ tonight: simTonight, team: simTeamView, pairs: simPairs, all: simAll })[S.simView]();
+  simBind();
+}
+function simIntro() {
+  return `<p class="note"><b>How similar is measured.</b> Each defense's profile is what opponents' threes look like against it this season, on five traits: <b>corner 3PA</b> and <b>above-the-break C&amp;S 3PA</b> per 100 possessions, <b>pull-up share</b> of 3PA, the <b>top-of-the-key share</b> of above-the-break 3PA, and the <b>wide-open share</b>.
+    Each counts in proportion to how steady it's been for a defense from game to game (corner volume and wide-open share count most; top-of-key share least). Assisted corner makes move with corner volume, and C&amp;S share is the flip side of pull-up share, so those aren't counted twice. 3P% allowed is left out (mostly luck). <b>Match</b> = share of all 435 team pairs that are further apart (100 = the closest pair in the league).</p>`;
+}
+function simProfile(t) {
+  const e = S.sim.teams[t];
+  const keys = ["corner", "atb_cs", "pu_share", "top", "wo", "fg3a", "pu_top", "ast_share", "ast_c", "pct"];
+  return `<div class="simprof">${keys.map((k) => {
+    const z = e.z[k] ?? 0, w = Math.min(50, Math.abs(z) * 20);
+    return `<div class="sp ${SIM_IN.has(k) ? "" : "info"}"><span class="spl">${esc(SIM_LBL[k])}${SIM_IN.has(k) ? "" : ' <span class="mut">(not in the match)</span>'}</span>
+      <span class="spbar"><i style="${z >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`};background:${z >= 0 ? "var(--net)" : "#5B3F8C"}"></i></span>
+      <span class="num spv">${simFmt(k, e.v[k])} <small class="mut">${ordinal(e.rk[k])}</small></span></div>`;
+  }).join("")}</div><p class="meta" style="margin:6px 0 0">Bars: how far from the league average (middle line), in standard deviations. Rank: 1st = allows the most. League average: ${["corner", "pu_share", "top", "wo"].map((k) => `${SIM_SHORT[k].toLowerCase()} ${simFmt(k, S.sim.avg[k])}`).join(", ")}.</p>`;
+}
+const simTags = (t) => S.sim.teams[t].tags.map(([k, sgn]) => { const tr = S.sim.traits.find((x) => x[0] === k); return `<span class="schip">${esc(sgn > 0 ? tr[3] : tr[4])}</span>`; }).join("");
+function simTeamView() {
+  const t = S.simTeam, e = S.sim.teams[t], opp = tonightOpp();
+  return simIntro() + `<div class="card" data-team="${t}"><h2>${t} defense <span class="meta">${e.g} games${opp[t] ? ` · vs ${esc(opp[t])} tonight` : ""}</span></h2><p class="sub">${simTags(t) || "No trait far from average."}</p>${simProfile(t)}</div>
+    <div class="card"><h2 style="font-size:16px">Most similar to ${t}</h2><p class="sub">Every other defense, closest first. Tap one to put its profile next to ${t}'s.</p>
+    <table class="nowrap simlist">${e.sim.map(([o, s, sh, df], i) => {
+      const open = S.simOpen.has(`${t}|${o}`);
+      return `<tr data-simp="${t}|${o}" data-team="${o}" class="${i < 5 ? "top5" : ""} ${open ? "hl" : ""}" style="cursor:pointer"><td class="num rk">${i + 1}</td><td style="text-align:left"><b>${o}</b></td><td class="num">${simScore(s)}</td><td style="text-align:left;white-space:normal">${simWhy(sh, df)}</td></tr>` +
+        (open ? `<tr class="trd"><td colspan="4">${simCompare(t, o)}</td></tr>` : "");
+    }).join("")}</table></div>`;
+}
+function simCompare(a, b) {
+  const A = S.sim.teams[a], B = S.sim.teams[b];
+  return `<table class="nowrap simcmp"><tr><th style="text-align:left">Trait</th><th>${a}</th><th>${b}</th></tr>${Object.keys(SIM_LBL).map((k) => `<tr class="${SIM_IN.has(k) ? "" : "mutrow"}"><td style="text-align:left">${esc(SIM_LBL[k])}</td>
+    <td class="num" style="${simShade(A.z[k])}">${simFmt(k, A.v[k])}</td><td class="num" style="${simShade(B.z[k])}">${simFmt(k, B.v[k])}</td></tr>`).join("")}</table>`;
+}
+function simPairs() {
+  return simIntro() + `<div class="card scroll"><h2 style="font-size:16px">The 20 most similar pairs</h2><p class="sub">What they share = traits where both are well to the same side of average. Tap a pair to compare.</p>
+    <table class="nowrap simlist">${S.sim.pairs.map(([a, b, s, sh, df], i) => {
+      const open = S.simOpen.has(`${a}|${b}`);
+      return `<tr data-simp="${a}|${b}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="num rk">${i + 1}</td><td style="text-align:left"><span class="tdot sm" style="background:${tcol(a)[0]}"></span><b>${a}</b> &amp; <span class="tdot sm" style="background:${tcol(b)[0]}"></span><b>${b}</b></td><td class="num">${simScore(s)}</td><td style="text-align:left;white-space:normal">${simWhy(sh, df)}</td></tr>` +
+        (open ? `<tr class="trd"><td colspan="4">${simCompare(a, b)}</td></tr>` : "");
+    }).join("")}</table></div>`;
+}
+function simAll() {
+  const keys = ["corner", "atb_cs", "pu_share", "top", "wo", "fg3a", "pu_top", "ast_share", "ast_c", "pct"];
+  const st = S.simSort || ["corner", -1], T = S.sim.teams, opp = tonightOpp();
+  const list = puSort(Object.keys(T).map((t) => ({ t })), st, Object.fromEntries([["t", (x) => x.t], ["like", (x) => T[x.t].sim[0][0]], ...keys.map((k) => [k, (x) => T[x.t].v[k]])]));
+  const th = (k, l, left) => puTh(st, k, l, left);
+  return simIntro() + `<p class="note" style="background:#EEF2F1">Green = allows more than average, purple = less; darker = further from average. Columns after the line aren't part of the match. Tap a team for its look-alikes.</p>
+    <div class="card scroll" style="padding:6px 8px"><table class="sortable nowrap trtable simall" id="simall"><tr>${th("t", "Defense", 1)}${keys.map((k) => th(k, SIM_SHORT[k])).join("")}${th("like", "Closest", 1)}</tr>
+    ${list.map(({ t }) => `<tr data-simt="${t}" data-def="${t}" class="${opp[t] ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${t}</b>${opp[t] ? ` <span class="meta">vs ${esc(opp[t])}</span>` : ""}</td>${keys.map((k) => `<td class="num ${k === "fg3a" ? "sep" : ""}" style="${SIM_IN.has(k) ? simShade(T[t].z[k]) : ""}">${simFmt(k, T[t].v[k])}</td>`).join("")}<td style="text-align:left">${T[t].sim.slice(0, 3).map(([o, s]) => `${o} <span class="mut">${s}</span>`).join(", ")}</td></tr>`).join("")}</table></div>`;
+}
+function simTonight() {
+  const tg = S.sim.tonight;
+  if (!tg || !tg.games || tg.date !== (S.b && S.b.date)) return simIntro() + `<div class="list"><div class="empty">Tonight's look-alike numbers are built with the board at home; ${tg && tg.date ? `the last ones are for ${esc(tg.date)}` : "none yet"}. Use By team for any defense's look-alikes.</div></div>`;
+  const opp = tonightOpp(), cols = ["MIN", "FG3A", "FG3M", "CS_3PA", "CS_3PM", "PU_3PA", "PU_3PM"];
+  const I = Object.fromEntries(cols.map((c, i) => [c, i]));
+  const stat = S.simStat || "CS_3PA";
+  const games = (S.b.games || []).flatMap((g) => [[g.away, g.home], [g.home, g.away]]).filter(([, d]) => tg.games[d]);
+  const card = ([off, def]) => {
+    const e = tg.games[def], T = S.sim.teams[def];
+    const ps = e.players.filter((p) => p.t === off && p.g > 0);
+    const th = `<tr><th style="text-align:left">Player</th><th>G</th><th>Min</th><th>C&amp;S 3PA</th><th>C&amp;S 3PM</th><th>PU 3PA</th><th>PU 3PM</th><th>3PM</th><th>${esc({ CS_3PA: "C&S 3PA", PU_3PA: "PU 3PA", FG3A: "3PA" }[stat])} per 36 vs season</th></tr>`;
+    const cell = (p, c, eps) => { const v = p.vs[I[c]], s = p.sea[I[c]]; return `<td class="num ${trCls(v - s, eps)}">${f1(v)}<small class="mut">${f1(s)}</small></td>`; };
+    const d36 = (p) => { const v = p.vs[I[stat]] / Math.max(p.vs[0], 1) * 36, s = p.sea[I[stat]] / Math.max(p.sea[0], 1) * 36; return v - s; };
+    ps.sort((a, b) => d36(b) - d36(a));
+    const rows = ps.map((p) => {
+      const open = S.simOpen.has(`p${p.pid}`), dd = d36(p);
+      return `<tr data-simp="p${p.pid}" data-tp="${p.pid}" class="${open ? "hl" : ""}" style="cursor:pointer"><td class="pl"><b>${esc(p.n)}</b>${p.st && !/^avail/i.test(p.st) ? `<span class="tag">${esc(p.st)}</span>` : ""}</td><td class="num">${p.g}</td>
+        ${cell(p, "MIN", 3)}${cell(p, "CS_3PA", 0.7)}${cell(p, "CS_3PM", 0.4)}${cell(p, "PU_3PA", 0.7)}${cell(p, "PU_3PM", 0.4)}${cell(p, "FG3M", 0.5)}<td class="num ${trCls(dd, 0.6)}"><b>${trSigned(dd, 1)}</b></td></tr>` +
+        (open ? `<tr class="trd"><td colspan="9"><table class="nowrap"><tr><th style="text-align:left">Date</th><th>Opp</th><th>Min</th><th>C&amp;S A</th><th>C&amp;S M</th><th>PU A</th><th>PU M</th><th>3PA</th><th>3PM</th></tr>
+          ${p.log.map((x) => `<tr><td style="text-align:left">${esc(x[0].replace("-", "/"))}</td>${x.slice(1).map((v, i) => `<td class="${i ? "num" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("")}</table></td></tr>` : "");
+    }).join("");
+    const none = e.players.filter((p) => p.t === off && p.g === 0).map((p) => esc(p.n));
+    return `<div class="card" data-team="${off}"><h2>${off} @ ${def}${""}</h2>
+      <p class="sub">${def} plays like: ${e.comps.map(([c, s]) => `<b>${c}</b> <span class="mut">${s}</span>`).join(", ")} · ${simTags(def) || "no extreme traits"}</p>
+      ${ps.length ? `<div class="scroll"><table class="nowrap trtable simtg">${th}${rows}</table></div>` : `<p class="meta">No ${off} player has faced those defenses yet.</p>`}
+      ${none.length ? `<p class="meta" style="margin:6px 2px 0">Hasn't faced them: ${none.join(", ")}</p>` : ""}</div>`;
+  };
+  return simIntro() + `<p class="note" style="background:#EEF2F1">For each team tonight: its players' games this season against the <b>5 defenses most like tonight's opponent</b>, per game, with his season average in small grey underneath (green / red = well above / below it). The last column takes minutes out: ${esc({ CS_3PA: "C&S 3PA", PU_3PA: "pull-up 3PA", FG3A: "3PA" }[stat])} per 36 against the look-alikes minus his season per 36, and sorts each team. Small samples (often 2–5 games), so read it as a lean. Tap a player for those games.</p>
+    <p style="margin:0 0 10px"><span class="seg" id="simstat">${[["CS_3PA", "C&amp;S 3PA"], ["PU_3PA", "Pull-up 3PA"], ["FG3A", "All 3PA"]].map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === stat}">${l}</button>`).join("")}</span></p>
+    ${games.map(card).join("") || `<div class="list"><div class="empty">No games tonight.</div></div>`}`;
+}
+function simBind() {
+  document.querySelectorAll("#simview button").forEach((b) => b.onclick = () => { S.simView = b.dataset.v; S.simOpen.clear(); similarView(); });
+  document.querySelectorAll("#simstat button").forEach((b) => b.onclick = () => { S.simStat = b.dataset.v; similarView(); });
+  const sel = $("#simteam"); if (sel) sel.onchange = (e) => { S.simTeam = e.target.value; S.simOpen.clear(); similarView(); };
+  $("#view").querySelectorAll("tr[data-simp]").forEach((tr) => tr.onclick = () => { const k = tr.dataset.simp; S.simOpen.has(k) ? S.simOpen.delete(k) : S.simOpen.add(k); similarView(); });
+  $("#view").querySelectorAll("tr[data-simt]").forEach((tr) => tr.onclick = () => { S.simTeam = tr.dataset.simt; S.simView = "team"; S.simOpen.clear(); similarView(); window.scrollTo(0, 0); });
+  $("#view").querySelectorAll("#simall th[data-sk]").forEach((th) => th.onclick = () => {
+    const k = th.dataset.sk, cur = S.simSort || ["corner", -1]; S.simSort = [k, cur[0] === k ? -cur[1] : (["t", "like"].includes(k) ? 1 : -1)]; similarView();
+  });
+}
+
+/* ---------- Home: every tab, what it shows, one tap to open ---------- */
+const HOME = [
+  { title: "Tonight's slate", sub: "The projections and what drives them", tabs: [
+    ["board", "Board", "The nightly ranking of every player averaging 15+ minutes by expected catch-and-shoot makes (or all threes with the toggle). Each row shows projected minutes, expected makes, how that compares with his normal, and his chances of 2+ and 3+. Tap a player for the math behind it: corner and above-the-break attempts adjusted for the opponent, recent form, his passers, and a minutes slider to test a what-if. Games lock at tip-off."],
+    ["funnels", "Funnels", "Ranks all 30 defenses in eight catch-and-shoot categories: the adjusted corner and above-the-break factors, last-10 C&S attempts, makes and frequency allowed, corner and above-break attempts, and season spot-up points. When one of tonight's defenses is top 5 in a category, the opposing shooters who fit it show up underneath. Only the corner factor feeds the model; the rest are for reference."],
+    ["defense", "Zone Defense", "A sortable table of every defense by its corner and above-the-break C&S factor (threes allowed vs what the same shooters normally take), next to raw per-game and last-10 numbers. Tonight's defenses are highlighted with their opponent. Tap a team to see the players facing it tonight, with their projections, corner numbers and history against that defense."],
+    ["injuries", "Injuries", "Tonight's official injury report game by game, with each player's chance of playing. Make Out / Plays calls from your phone that change the board right away and hold until the report changes that player, and see which teammates gain the most when someone sits.", true],
+  ]},
+  { title: "Teams & defenses", sub: "Who gives up looks, and who takes them", cls: "c2", tabs: [
+    ["teams", "Bottom 5", "Ranks every defense over its last 10 games by C&S threes allowed (composite, makes, attempts or share), with the bottom five shaded. Pick a team to see its players' per-game numbers and game logs against bottom-5 defenses, counted by where the opponent ranked when the game was played, not where it ranks now."],
+    ["cards", "Team Cards", "A full page for any team, in its colors: every player's C&S and total threes, corner vs above the break, pull-ups, minutes, usage, FGA and points, plus assisted makes and who passed them. Tap names to see only games a teammate sat or played, and check whose numbers moved most when a regular was out."],
+    ["okcbos", "OKC/BOS", "Tests the read that the Thunder and Celtics hand catch-and-shoot looks to unreliable shooters. Lists every opposing player's C&S threes against either team, this season and last, grades each shooter as unreliable, reliable or rarely shoots, and compares his attempts with what he normally gets in the same minutes."],
+    ["pullups", "Pull-Ups", "Which defenses give up pull-up threes and who takes them. Tonight ranks every pull-up shooter by expected pull-up 3PA and makes (his season rate x projected minutes x the opponent's pull-up factor). Defenses ranks all 30 by the share of opponents' threes that are pull-ups, adjusted for who they've played, with P&R ball-handler frequency and where the pull-ups come from. Shooters lists every player's pull-up volume, recent form and accuracy."],
+    ["similar", "Similar Team Profiles", "Which defenses give up the same kind of threes: corner and above-the-break C&S volume, pull-up share, top-of-the-key share and how many are wide open. Pick a team for its closest look-alikes and what they share, see the league's most similar pairs or every profile side by side, and on Tonight see how each player has done against the five defenses most like tonight's opponent."],
+    ["blowouts", "Blowouts", "How minutes, usage and shots shift when a game turns into a blowout, winning big or losing big, compared with close games. The Tonight view shows how each player's numbers should move given tonight's blowout chances; the Players view lists the biggest changes across the league.", true],
+  ]},
+  { title: "Players & roles", sub: "Form, minutes, rest and how the model's done", cls: "c3", tabs: [
+    ["trends", "3PT Trends", "Who's been taking more or fewer threes lately than before, and who's shooting them better or worse, with Volume, Accuracy and Combined views. A signal score allows for the defenses he faced and measures the change against his normal game-to-game swings (1+ = something's moving, 2+ = strong). Filter to one team or tap a player for his game log."],
+    ["minutes", "Minutes", "How steady each player's role is. Every game is scaled to 48 minutes so overtime doesn't count, and the game-to-game spread grades each role Locked, Steady, Shaky or Volatile. Pick a team and mark one or more teammates out to see how everyone's minutes change without them."],
+    ["rest", "Rest", "Players who sit the second night of back-to-backs. The Second nights view flags tonight's and upcoming rest spots; the Players view shows each player's rest rate this season and last. Anyone who has rested every second night is projected out until his team's report says otherwise.", true],
+    ["results", "Results", "How the model has graded out: projected vs actual makes per player across every graded night, how each projection range actually did, and each night's top 10 next to what they made. Uses the C&S / all threes toggle on the Board.", true],
+  ]},
+];
+function homeView() {
+  $("#viewctl").innerHTML = "";
+  $("#view").innerHTML = `<p class="home-intro">Every tab on Board 3 and what it shows. Tap a card to open that tab; the tabs along the top work from anywhere.</p>
+    <div class="home-cols">${HOME.map((c) => `<section class="home-col ${c.cls || ""}"><h2>${esc(c.title)}<span>${esc(c.sub)}</span></h2>
+      ${c.tabs.map(([id, name, text, other]) => `<a class="hcard" href="#${id}" data-go="${id}"><h3>${esc(name)}${other ? "<small>Other Tabs</small>" : ""}</h3>
+        <p>${esc(text)}</p><span class="go">Open ${esc(name)} <i>&rarr;</i></span></a>`).join("")}</section>`).join("")}</div>`;
+  $("#view").querySelectorAll("a[data-go]").forEach((a) => a.onclick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;   // let new-tab clicks through
+    e.preventDefault(); goTab(a.dataset.go); window.scrollTo(0, 0);
+  });
+}
+function goTab(t) { S.tab = t; if (location.hash.slice(1) !== t) location.hash = t; closeMore(); render(); }
+window.addEventListener("hashchange", () => { const t = location.hash.slice(1) || "home"; if (t !== S.tab) { S.tab = t; closeMore(); render(); } });
+
 function render() {
+  document.body.classList.toggle("home", S.tab === "home");
+  if (S.tab === "home") {
+    if (S.b) renderMeta();
+    document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
+    $("#more").classList.remove("active");
+    homeView(); return;
+  }
   if (!S.b) return;
   renderMeta();
   document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   const inMore = document.querySelector(`.more-menu button[data-tab="${S.tab}"]`);
   $("#more").classList.toggle("active", !!inMore);
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
-  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
+  (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
 }
-document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; location.hash = S.tab; closeMore(); render(); });
+document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => goTab(b.dataset.tab));
 function closeMore() { $("#more").classList.remove("open"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
 $("#moreBtn").onclick = (e) => { e.stopPropagation(); const o = $("#more").classList.toggle("open"); $("#moreBtn").setAttribute("aria-expanded", o); };
 document.addEventListener("click", (e) => { if (!e.target.closest("#more")) closeMore(); });
@@ -1881,12 +2191,13 @@ async function loadDate(date) {
   if (date !== S.date) S.open.clear();   // the 5-minute refresh keeps open players (and their minutes adjusters) open
   S.date = date;
   try { S.b = await getJSON(date ? `data/board-${date}.json` : "data/board.json"); S.date = S.b.date; }
-  catch (e) { $("#view").innerHTML = `<div class="list"><div class="empty">No board for that night.</div></div>`; return; }
+  catch (e) { if (S.tab !== "home") $("#view").innerHTML = `<div class="list"><div class="empty">No board for that night.</div></div>`; return; }
   loadMinOv(); await loadCalls(S.date); render();
 }
 (async function init() {
   try { const m = localStorage.getItem("nba3-mode"); if (m) S.mode = m; } catch (e) {}
   if (location.hash.slice(1)) S.tab = location.hash.slice(1);
+  if (S.tab === "home") render();
   let dates = [];
   try { dates = await getJSON("data/dates.json"); } catch (e) {}
   try { S.results = await getJSON("data/results.json"); } catch (e) {}
