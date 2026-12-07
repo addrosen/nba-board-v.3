@@ -26,6 +26,18 @@ h1 small{display:block;font-size:15px;font-weight:500;letter-spacing:0;color:var
 .tabs{display:flex;gap:4px;background:#DFE6E6;border-radius:999px;padding:4px;flex-wrap:wrap}
 .tabs button{border:0;background:transparent;padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:600}
 .tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.more{position:relative}
+.more-btn .caret{font-size:11px;opacity:.7}
+.more.active>.more-btn{background:var(--ink);color:#fff}
+.more-menu{display:none;position:absolute;right:0;top:100%;padding-top:6px;z-index:50;min-width:150px}
+.more-menu::before{content:"";position:absolute;inset:6px 0 0 0;background:var(--sheet);border-radius:12px;box-shadow:0 0 0 1px var(--rule),0 8px 24px rgba(22,33,43,.14);z-index:-1}
+.more-menu button{display:block;width:100%;text-align:left;border-radius:8px!important;margin:0;padding:8px 14px}
+.more-menu button:first-child{margin-top:4px}.more-menu button:last-child{margin-bottom:4px}
+.more-menu button:hover{background:#EEF2F1}
+.more-menu button[aria-selected=true]:hover{background:var(--ink)}
+.more.open .more-menu{display:block}
+@media (hover:hover){.more:hover .more-menu{display:block}}
+@media (max-width:720px){.more-menu{right:auto;left:0}}
 .meta{color:var(--soft);font-size:13px;margin:0 0 10px}
 .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}
 .seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
@@ -238,12 +250,17 @@ tr.trd>td{background:#FAFCFB;padding:12px 10px 14px;white-space:normal}
     <button role="tab" data-tab="teams" aria-selected="false">Bottom 5</button>
     <button role="tab" data-tab="cards" aria-selected="false">Team Cards</button>
     <button role="tab" data-tab="trends" aria-selected="false">3PT Trends</button>
-    <button role="tab" data-tab="blowouts" aria-selected="false">Blowouts</button>
     <button role="tab" data-tab="minutes" aria-selected="false">Minutes</button>
-    <button role="tab" data-tab="rest" aria-selected="false">Rest</button>
     <button role="tab" data-tab="okcbos" aria-selected="false">OKC/BOS</button>
-    <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
-    <button role="tab" data-tab="results" aria-selected="false">Results</button>
+    <div class="more" id="more">
+      <button class="more-btn" id="moreBtn" aria-haspopup="true" aria-expanded="false">Other Tabs <span class="caret">&#9662;</span></button>
+      <div class="more-menu" role="menu">
+        <button role="tab" data-tab="blowouts" aria-selected="false">Blowouts</button>
+        <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
+        <button role="tab" data-tab="rest" aria-selected="false">Rest</button>
+        <button role="tab" data-tab="results" aria-selected="false">Results</button>
+      </div>
+    </div>
   </nav>
 </header>
 <p class="meta" id="meta"></p>
@@ -1847,11 +1864,17 @@ function tintAll() {
 function render() {
   if (!S.b) return;
   renderMeta();
-  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
+  document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
+  const inMore = document.querySelector(`.more-menu button[data-tab="${S.tab}"]`);
+  $("#more").classList.toggle("active", !!inMore);
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
   (({ board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView })[S.tab] || boardView)();
 }
-document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; location.hash = S.tab; render(); });
+document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => { S.tab = b.dataset.tab; location.hash = S.tab; closeMore(); render(); });
+function closeMore() { $("#more").classList.remove("open"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
+$("#moreBtn").onclick = (e) => { e.stopPropagation(); const o = $("#more").classList.toggle("open"); $("#moreBtn").setAttribute("aria-expanded", o); };
+document.addEventListener("click", (e) => { if (!e.target.closest("#more")) closeMore(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMore(); });
 document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; try { localStorage.setItem("nba3-mode", S.mode); } catch (e) {} if (S.sort === "p4" && S.mode === "cs") S.sort = "p3"; render(); });
 
 async function loadDate(date) {
