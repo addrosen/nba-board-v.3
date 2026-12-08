@@ -532,8 +532,8 @@ function boardView() {
   renderList();
 }
 
-const BOARD_MIN = 15;   // main board: only players averaging 15+ minutes this season
-const onBoard = (r) => (r.s_min ?? 0) >= BOARD_MIN;
+const BOARD_MIN = 15;   // main board: players averaging 15+ minutes this season, or projected for 15+ tonight
+const onBoard = (r) => Math.max(r.s_min ?? 0, r.min0 ?? r.min ?? 0) >= BOARD_MIN;
 
 function renderList() {
   let rows = rowsNow().filter((r) => onBoard(r) && (r.p_play >= 0.03 || r.call === "in"));
@@ -549,7 +549,7 @@ function renderList() {
   const what = S.mode === "cs" ? "C&S makes" : "threes";
   S.rowCtx = { rank, maxE };
   $("#view").innerHTML = rows.length ? `<div class="list">${rows.map((r) => `<div><button class="row" data-pid="${r.pid}" aria-expanded="${S.open.has(r.pid)}">${rowInner(r)}</button><div class="detail ${S.open.has(r.pid) ? "open" : ""}" id="d${r.pid}">${S.open.has(r.pid) ? detail(r) : ""}</div></div>`).join("")}</div>
-  <p class="meta" style="margin-top:10px">Only players averaging ${BOARD_MIN}+ minutes this season are shown. Expected makes assume he plays. Corner and above-the-break C&amp;S attempts move with the opponent's corner/ATB factor; other threes (pull-ups) don't depend on the defense. * minutes moved by a call made on this page, not yet built in at home. <b>your min</b> = minutes you set with the adjuster (open a player); kept on this device for tonight.</p>`
+  <p class="meta" style="margin-top:10px">Shows players averaging ${BOARD_MIN}+ minutes this season, plus anyone projected for ${BOARD_MIN}+ tonight (e.g. bench players moving up with teammates out). Expected makes assume he plays. Corner and above-the-break C&amp;S attempts move with the opponent's corner/ATB factor; other threes (pull-ups) don't depend on the defense. * minutes moved by a call made on this page, not yet built in at home. <b>your min</b> = minutes you set with the adjuster (open a player); kept on this device for tonight.</p>`
   : `<div class="list"><div class="empty">No players match.</div></div>`;
   $("#view").querySelectorAll(".row").forEach((el) => el.onclick = () => {
     const pid = Number(el.dataset.pid);
