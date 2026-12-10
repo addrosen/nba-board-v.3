@@ -763,13 +763,14 @@ function defPanel(x, opp) {
       c3_pct: sum(a.log, "c3_a") ? sum(a.log, "c3_m") / sum(a.log, "c3_a") : null,
       cs_m: sum(a.log, "cs_m") / n, cs_a: sum(a.log, "cs_a") / n,
       l5_c3a: sum(l5, "c3_a") / l5.length, l5_csm: sum(l5, "cs_m") / l5.length,
+      l5_atba: (sum(l5, "cs_a") - sum(l5, "c3_a")) / l5.length, l5_csa: sum(l5, "cs_a") / l5.length,   // ATB C&S = all C&S minus corner
       t_min: r ? r.min : null, t_c3a: r ? r.c3a : null, t_c3a0: r ? r.c3a0 : null, t_exp: r ? r.exp_cs : null, t_vs: r ? r.exp_cs / r.n_cs - 1 : null,
       v_gp: vsd.length, v_c3: vsd.length ? sum(vsd, "c3_m") + "-" + sum(vsd, "c3_a") : null, v_csm: vsd.length ? sum(vsd, "cs_m") / vsd.length : null,
     };
   }).filter((p) => p.r ? p.r.p_play >= 0.03 : p.min >= 8 && p.gp >= 2);
   const tonightCols = tonightRows.size ? [["t_min", "min tonight"], ["t_c3a", "corner att tonight"], ["t_c3a0", "w/o matchup"], ["t_exp", "exp C&S"], ["t_vs", "vs normal"]] : [];
   const COLS = [["name", "Player"], ...tonightCols, ["c3_m", "corner M/g"], ["c3_a", "corner A/g"], ["c3_pct", "corner %"], ["cs_m", "C&S M/g"], ["cs_a", "C&S A/g"],
-                ["l5_c3a", "corner A L5"], ["l5_csm", "C&S M L5"], ["v_gp", `vs ${x.team} GP`], ["v_csm", `C&S M/g vs ${x.team}`]];
+                ["l5_c3a", "corner A L5"], ["l5_atba", "ATB A L5"], ["l5_csa", "C&S A L5"], ["l5_csm", "C&S M L5"], ["v_gp", `vs ${x.team} GP`], ["v_csm", `C&S M/g vs ${x.team}`]];
   if (!S.dsort || !COLS.some(([c]) => c === S.dsort[0])) S.dsort = [tonightCols.length ? "t_exp" : "c3_a", -1];
   const [sk, sd] = S.dsort;
   players.sort((a, b) => sk === "name" ? sd * a.name.localeCompare(b.name) : sd * ((a[sk] ?? -1e9) - (b[sk] ?? -1e9)));
