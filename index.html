@@ -384,9 +384,8 @@ body.txside .bar i{background:var(--blue)}
   <nav class="tabs" role="tablist" id="navT" hidden>
     <button role="tab" data-tab="t-home" aria-selected="false">Home</button>
     <button role="tab" data-tab="t-board" aria-selected="false">Board</button>
-    <button role="tab" data-tab="t-defense" aria-selected="false">Transition Defense</button>
-    <button role="tab" data-tab="t-engine" aria-selected="false">Turnover Engine</button>
-    <button role="tab" data-tab="t-trends" aria-selected="false">Trends</button>
+    <button role="tab" data-tab="t-defense" aria-selected="false">3s Allowed</button>
+    <button role="tab" data-tab="t-shooters" aria-selected="false">Shooters</button>
     <button role="tab" data-tab="t-injuries" aria-selected="false">Injuries</button>
   </nav>
 </header>
@@ -2229,24 +2228,24 @@ function simBind() {
   });
 }
 
-/* ================= Transition side (the 3PT | Transition switch) ================= */
+/* ================= Transition side: transition threes (18+ seconds on the shot clock) ================= */
 const isTx = (t) => String(t || "").startsWith("t-");
 const TX_HOME = [
-  { title: "Tonight's slate", sub: "Who should get out and run", tabs: [
-    ["t-board", "Board", "Tonight's players ranked by expected transition points: his transition volume and efficiency, times the opponent's transition defense and the pace. Tap a player for the breakdown."],
-    ["t-engine", "Turnover Engine", "Why transition happens: who forces live-ball turnovers, who gives them up, and pace. Tonight's games ranked by how loose they should get."],
-  ]},
-  { title: "Teams & defenses", sub: "Who gives up the open floor", cls: "c2", tabs: [
-    ["t-defense", "Transition Defense", "All 30 defenses ranked by how much transition they allow, how efficiently, and fast-break points allowed. Tap a team to see who's facing it tonight."],
+  { title: "Tonight's slate", sub: "Who gets threes before the defense sets", tabs: [
+    ["t-board", "Board", "Tonight's players ranked by expected transition threes made, with their chances of 1+ and 2+. Tap a player for the breakdown and a minutes what-if."],
     ["t-injuries", "Injuries", "The same injury report and Out / Plays calls as the 3PT side. Calls move minutes on both sides.", true],
   ]},
-  { title: "Players & form", sub: "Who's running more lately", cls: "c3", tabs: [
-    ["t-trends", "Trends", "Who's scoring more or fewer fast-break points lately than his season normal, per game and per 36. Team for-and-against too."],
+  { title: "Defenses", sub: "Who gives them up", cls: "c2", tabs: [
+    ["t-defense", "3s Allowed", "All 30 defenses ranked by transition threes allowed, adjusted for the shooters they faced. Tap a team for tonight's opponents and the biggest games against it."],
+  ]},
+  { title: "Shooters", sub: "Who takes them", cls: "c3", tabs: [
+    ["t-shooters", "Shooters", "Every rotation player's transition threes: volume, accuracy, share of his threes, per 36, and his last 10 and 5."],
   ]},
 ];
+const TX_DEF = "A transition three here = a three taken with 18+ seconds on the shot clock (NBA.com shot-clock tracking): the 24–22 push plus 22–18 very early offense. Offensive-rebound resets go to 14, so put-back kick-outs don't count.";
 function txHomeView() {
   $("#viewctl").innerHTML = "";
-  $("#view").innerHTML = `<p class="home-intro">The Transition side of Board 3: every tab and what it shows. Same injuries, minutes and calls as the 3PT side. Flip back with the switch up top.</p>
+  $("#view").innerHTML = `<p class="home-intro">The Transition side of Board 3: threes taken before the defense gets set. ${esc(TX_DEF)}</p>
     <div class="home-cols">${TX_HOME.map((c) => `<section class="home-col ${c.cls || ""}"><h2>${esc(c.title)}<span>${esc(c.sub)}</span></h2>
       ${c.tabs.map(([id, name, text, other]) => `<a class="hcard" href="#${id}" data-go="${id}"><h3>${esc(name)}${other ? "<small>Shared</small>" : ""}</h3>
         <p>${esc(text)}</p><span class="go">Open ${esc(name)} <i>&rarr;</i></span></a>`).join("")}</section>`).join("")}</div>`;
@@ -2256,21 +2255,21 @@ function txHomeView() {
   });
 }
 
-/* data: tonight's transition board per night, the three season files once */
 async function txLoad(which) {
-  S.tx = S.tx || { b: {}, def: null, eng: null, tr: null };
+  S.tx = S.tx || { b: {}, def: null, sh: null };
   if (which === "b") {
     if (!(S.date in S.tx.b)) { try { S.tx.b[S.date] = await getJSON(`data/tr-board-${S.date}.json`); } catch (e) { S.tx.b[S.date] = false; } }
     return S.tx.b[S.date];
   }
-  const f = { def: "tr-defense", eng: "tr-engine", tr: "tr-trends" }[which];
+  const f = { def: "tr-defense", sh: "tr-shooters" }[which];
   if (S.tx[which] == null) { try { S.tx[which] = await getJSON(`data/${f}.json`); } catch (e) { S.tx[which] = false; } }
   return S.tx[which];
 }
-const txSoon = (what) => `<span class="mut" title="Fills in after the next scheduled run at home">${what || "–"}</span>`;
-const txMul = (x) => x == null ? "–" : `×${f2(x)}`;
+const txWaiting = () => `<div class="card"><h2>Waiting on the first pull at home</h2><p class="sub">Transition threes come from NBA.com's shot-clock tracking, which only answers your Mac. The scheduled run backfills the season about 35 nights at a time, so this fills in over the first two runs (8:20 AM and 12:20 PM CT), or sooner if you double-click run_daily.command. After that it adds each night.</p><p class="meta">${esc(TX_DEF)}</p></div>`;
 const txCls = (x, e = 0.03) => x == null ? "" : x > e ? "up" : x < -e ? "dn" : "";
+const txMul = (x) => x == null ? "–" : `×${f2(x)}`;
 const txRank = (list, key, t, dir = -1) => { const s = [...list].filter((x) => x[key] != null).sort((a, b) => dir * (a[key] - b[key])); const i = s.findIndex((x) => x.team === t); return i < 0 ? null : i + 1; };
+const txPill = (f) => `<span class="pill ${f >= 1.12 ? "hot" : f <= 0.88 ? "cold" : ""}">${f2(f)}</span>`;
 
 /* tonight's rows with the 3PT side's minutes (injury calls + your minutes) applied */
 function txRows(tb) {
@@ -2279,19 +2278,22 @@ function txRows(tb) {
     const r = now.get(t0.pid), t = { ...t0 };
     if (r) { t.min = r.min; t.min0 = r.min0; t.p_play = r.p_play; t.call = r.call; t.status = r.status; t.minset = r.minset; t.shifted = r.shifted; t.locked = r.locked; }
     else t.min0 = t.min;
-    t.Poss = t.pm * t.min; t.E = t.pm * t.ppp * t.min; t.N = t.n_pts; t.vs = t.N > 0 ? t.E / t.N - 1 : 0;
+    t.A = t.rate * t.def_f * t.min; t.E = t.A * t.pct; t.N = t.n_m; t.vs = t.N > 0 ? t.E / t.N - 1 : 0;
+    t.P = [1, 2, 3].map((k) => pAtLeast(t.E, k));
     return t;
   });
 }
 
+/* ---------- Board ---------- */
 async function txBoardView() {
   const [tb] = await Promise.all([txLoad("b"), txLoad("def")]);
-  if (!isTx(S.tab) || S.tab !== "t-board") return;
-  if (!tb) { $("#viewctl").innerHTML = ""; $("#view").innerHTML = `<div class="list"><div class="empty">No transition board for this night. The Transition side started Dec 13; pick a later night.</div></div>`; return; }
+  if (S.tab !== "t-board") return;
+  if (tb && tb.ready === false) { $("#viewctl").innerHTML = ""; $("#view").innerHTML = txWaiting(); return; }
+  if (!tb) { $("#viewctl").innerHTML = ""; $("#view").innerHTML = `<div class="list"><div class="empty">No transition board for this night. The Transition side started Dec 14; pick a later night.</div></div>`; return; }
   S.txSort = S.txSort || "exp";
   $("#viewctl").innerHTML = `
-    <select id="txsort" aria-label="Sort"><option value="exp">Sort: expected transition pts</option><option value="vs">Sort: biggest increase (%)</option>
-      <option value="vsabs">Sort: biggest increase (pts)</option><option value="poss">Sort: expected transition poss</option><option value="sea">Sort: season transition pts/g</option></select>
+    <select id="txsort" aria-label="Sort"><option value="exp">Sort: expected transition 3PM</option><option value="att">Sort: expected transition 3PA</option>
+      <option value="vs">Sort: biggest increase (%)</option><option value="p1">Sort: chance of 1+</option><option value="p2">Sort: chance of 2+</option></select>
     <select id="txgame" aria-label="Team"><option value="all">All teams</option>${S.b.games.flatMap((g) => [[g.away, `@ ${g.home}`, g], [g.home, `vs ${g.away}`, g]])
       .sort((a, b) => a[0].localeCompare(b[0])).map(([t, vs, g]) => `<option value="${t}">${t} ${esc(vs)} · ${esc(tipLocal(g))}</option>`).join("")}</select>
     <input type="search" id="txq" placeholder="Player or team" value="${esc(S.q)}">`;
@@ -2308,13 +2310,12 @@ function txList(tb) {
   let rows = S.game !== "all" ? all.filter((r) => r.team === S.game) : all;
   const q = S.q.trim().toLowerCase();
   if (q) rows = rows.filter((r) => (r.name + " " + r.team + " " + r.opp).toLowerCase().includes(q));
-  const key = { exp: (r) => r.E, vs: (r) => (r.E >= 2 ? r.vs : -9 + r.E), vsabs: (r) => r.E - r.N, poss: (r) => r.Poss, sea: (r) => r.s_pts_g }[S.txSort];
+  const key = { exp: (r) => r.E, att: (r) => r.A, vs: (r) => (r.E >= 0.3 ? r.vs : -9 + r.E), p1: (r) => r.P[0], p2: (r) => r.P[1] }[S.txSort];
   rows.sort((a, b) => key(b) - key(a));
-  const ranked = [...all].sort((a, b) => b.E - a.E), rank = new Map(ranked.map((r, i) => [r.pid, i + 1])), maxE = Math.max(...ranked.map((r) => r.E), 1);
-  $("#view").innerHTML = `${tb.misc ? "" : `<p class="note">Fast-break points (the box-score stat) fill in after the next scheduled run at home; the rankings run on Synergy transition and don't need them.</p>`}
-  ${rows.length ? `<div class="list">${rows.map((r) => `<div><button class="row tx" data-pid="${r.pid}" aria-expanded="${S.txOpen.has(r.pid)}">${txRowInner(r, rank, maxE)}</button><div class="detail ${S.txOpen.has(r.pid) ? "open" : ""}" id="tx${r.pid}">${S.txOpen.has(r.pid) ? txDetail(r, tb) : ""}</div></div>`).join("")}</div>`
-    : `<div class="list"><div class="empty">No players match.</div></div>`}
-  <p class="meta" style="margin-top:10px">Transition = Synergy's play type: possessions that end (shot, foul or turnover) before the defense sets, free throws included. Expected points assume he plays and use the same projected minutes as the 3PT board, so injuries and your Out / Plays calls move both. Same ${BOARD_MIN}+ minute floor. "vs normal" = his normal minutes against an average defense at average pace. * minutes moved by a call made on this page, not yet built in at home.</p>`;
+  const ranked = [...all].sort((a, b) => b.E - a.E), rank = new Map(ranked.map((r, i) => [r.pid, i + 1])), maxE = Math.max(...ranked.map((r) => r.E), 0.5);
+  $("#view").innerHTML = (rows.length ? `<div class="list">${rows.map((r) => `<div><button class="row tx" data-pid="${r.pid}" aria-expanded="${S.txOpen.has(r.pid)}">${txRowInner(r, rank, maxE)}</button><div class="detail ${S.txOpen.has(r.pid) ? "open" : ""}" id="tx${r.pid}">${S.txOpen.has(r.pid) ? txDetail(r) : ""}</div></div>`).join("")}</div>`
+    : `<div class="list"><div class="empty">No players match.</div></div>`) +
+    `<p class="meta" style="margin-top:10px">${esc(TX_DEF)} Expected makes assume he plays and use the same projected minutes as the 3PT board, so injuries, your Out / Plays calls and your minutes move both sides. Attempts move with the opponent's transition-3 factor; make % doesn't depend on the defense. Same ${BOARD_MIN}+ minute floor. Data through ${esc(sdate(tb.through))}. * minutes moved by a call made on this page, not yet built in at home.</p>`;
   $("#view").querySelectorAll(".row.tx").forEach((el) => el.onclick = () => { const pid = Number(el.dataset.pid); S.txOpen.has(pid) ? S.txOpen.delete(pid) : S.txOpen.add(pid); txList(tb); });
   txBindMin(tb);
 }
@@ -2327,46 +2328,44 @@ function txRowInner(r, rank, maxE) {
   return `<span class="rk num">${rank.get(r.pid) ?? ""}</span>
     <span class="who"><b>${esc(r.name)}${tags}</b><span>${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)} · ${esc(tipLocal(r))}</span></span>
     <span class="mins num">${f1(r.min)}<span>min${r.shifted ? " *" : ""}</span></span>
-    <span class="exp num">${f1(r.E)}<span>exp trans pts</span><span class="vsm ${cls}">${sgn(r.vs)} vs normal</span><div class="bar"><i style="width:${Math.min(100, 100 * r.E / maxE)}%"></i></div></span>
-    <span class="chg num ${cls}">${sgn(r.vs)}<span>vs normal ${f1(r.N)}</span></span>
-    <span class="ch num"><em>${f1(r.Poss)}</em> <small>poss</small><br><em>${r.fb != null ? f1(r.fb) : "–"}</em> <small>FB pts/g</small></span>`;
+    <span class="exp num">${f2(r.E)}<span>exp transition 3PM</span><span class="vsm ${cls}">${sgn(r.vs)} vs normal</span><div class="bar"><i style="width:${Math.min(100, 100 * r.E / maxE)}%"></i></div></span>
+    <span class="chg num ${cls}">${sgn(r.vs)}<span>vs normal ${f2(r.N)}</span></span>
+    <span class="ch num"><em>${pct(r.P[0])}</em> <small>1+</small><br><em>${pct(r.P[1])}</em> <small>2+</small></span>`;
 }
-function txDetail(r, tb) {
-  const D = S.tx.def ? Object.fromEntries(S.tx.def.teams.map((t) => [t.team, t])) : {};
-  const o = D[r.opp], minEff = r.nmin > 0 ? r.min / r.nmin - 1 : 0;
+function txDetail(r) {
+  const minEff = r.nmin > 0 ? r.min / r.nmin - 1 : 0, defs = S.tx.def && S.tx.def.teams ? S.tx.def.teams : [];
+  const o = defs.find((t) => t.team === r.opp);
+  const at = (m) => { const e = r.rate * r.def_f * m * r.pct; return [r.rate * r.def_f * m, e, pAtLeast(e, 1), pAtLeast(e, 2)]; };
   const steps = [...new Set([-8, -4, 0, 4, 8].map((d) => Math.round(Math.min(48, Math.max(0, r.min + d)) * 2) / 2))];
-  const defs = S.tx.def ? S.tx.def.teams : [];
+  const cur = (m) => Math.abs(m - r.min) < 0.01 ? " curc" : "";
   return `<div class="minctl" data-pid="${r.pid}"><b>Minutes</b>
       <input type="range" min="0" max="48" step="0.5" value="${r.min}" aria-label="Minutes for ${esc(r.name)}">
       <input type="number" min="0" max="48" step="0.5" inputmode="decimal" value="${f1(r.min)}" aria-label="Minutes">
       <span class="meta">projected ${f1(r.min0)}${Math.abs(r.min0 - r.nmin) > 0.05 ? ` · normal ${f1(r.nmin)}` : ""} · shared with the 3PT side</span>
       ${r.minset ? `<button class="btn" data-reset="${r.pid}">Back to ${f1(r.min0)}</button>` : ""}
       <table><tr><th>if he plays</th>${steps.map((m) => `<th class="num">${f1(m)} min</th>`).join("")}</tr>
-        <tr><td>exp transition pts</td>${steps.map((m) => `<td class="num${Math.abs(m - r.min) < 0.01 ? " curc" : ""}">${f1(r.pm * r.ppp * m)}</td>`).join("")}</tr>
-        <tr><td>exp transition poss</td>${steps.map((m) => `<td class="num${Math.abs(m - r.min) < 0.01 ? " curc" : ""}">${f1(r.pm * m)}</td>`).join("")}</tr></table></div>
+        <tr><td>exp transition 3PA</td>${steps.map((m) => `<td class="num${cur(m)}">${f2(at(m)[0])}</td>`).join("")}</tr>
+        <tr><td>exp transition 3PM</td>${steps.map((m) => `<td class="num${cur(m)}">${f2(at(m)[1])}</td>`).join("")}</tr>
+        <tr><td>chance of 1+</td>${steps.map((m) => `<td class="num${cur(m)}">${pct(at(m)[2])}</td>`).join("")}</tr>
+        <tr><td>chance of 2+</td>${steps.map((m) => `<td class="num${cur(m)}">${pct(at(m)[3])}</td>`).join("")}</tr></table></div>
     <div class="dgrid">
     <div><h3>Why ${sgn(r.vs)} vs normal</h3>
       <table><tr><td>Minutes${r.minset ? " (yours)" : ""}</td><td class="num">${f1(r.nmin)} → ${f1(r.min)}</td><td class="num ${txCls(minEff, 0.02)}">${sgn(minEff)}</td></tr>
-      <tr><td>${esc(r.opp)} transition D (volume)</td><td class="num">${txMul(r.def_f)}</td><td class="num ${txCls(r.def_f - 1, 0.02)}">${sgn(r.def_f - 1)}</td></tr>
-      <tr><td>Pace</td><td class="num">${txMul(r.pace_f)}</td><td class="num ${txCls(r.pace_f - 1, 0.02)}">${sgn(r.pace_f - 1)}</td></tr>
-      <tr><td>${esc(r.opp)} pts per transition poss allowed</td><td class="num">${txMul(r.eff_f)}</td><td class="num ${txCls(r.eff_f - 1, 0.02)}">${sgn(r.eff_f - 1)}</td></tr></table>
-      ${o ? `<p style="margin-top:6px">${esc(r.opp)} gives up transition on ${pct(o.d_freq, 1)} of opponents' possessions (rank ${txRank(defs, "d_freq", r.opp)} of 30, 1 = most) at ${f2(o.d_ppp)} pts per possession (rank ${txRank(defs, "d_ppp", r.opp)}). Pace ${f1(o.pace)}.</p>` : ""}
+      <tr><td>${esc(r.opp)} transition-3 factor</td><td class="num">${txMul(r.def_f)}</td><td class="num ${txCls(r.def_f - 1, 0.02)}">${sgn(r.def_f - 1)}</td></tr></table>
+      <p style="margin-top:6px">${esc(r.opp)}: season ${txMul(r.def_s)}, last 10 ${txMul(r.def_l10)} (75 / 25 blend)${o ? `, rank ${txRank(defs, "def_f", r.opp)} of 30 (1 = gives up the most). Allows ${f1(o.a_g)} transition 3PA a game, ${pct(o.share, 0)} of opponents' threes.` : "."} The factor compares what opponents took against what those same shooters normally take.</p>
     </div>
-    <div><h3>His transition game</h3>
-      <table><tr><td>Transition poss/g</td><td class="num">${f1(r.s_poss_g)}</td></tr>
-      <tr><td>Transition pts/g</td><td class="num">${f1(r.s_pts_g)}</td></tr>
-      <tr><td>Pts per poss</td><td class="num">${f2(r.s_ppp)} <span class="meta">(${r.s_pctile != null ? ordinal(Math.round(100 * r.s_pctile)) + " pctile" : ""})</span></td></tr>
-      <tr><td>Share of his plays</td><td class="num">${pct(r.s_freq, 1)}</td></tr>
-      <tr><td>FG% in transition</td><td class="num">${pct(r.s_fg, 1)}</td></tr>
-      <tr><td>Fast-break pts/g · L10</td><td class="num">${r.fb != null ? `${f1(r.fb)} · ${f1(r.fb10)}` : txSoon()}</td></tr>
-      <tr><td>Pts off turnovers/g</td><td class="num">${r.pot != null ? f1(r.pot) : txSoon()}</td></tr></table>
-      <p style="margin-top:6px">${r.gp} games of Synergy data. Pts per poss is pulled toward league average (${f2(tb.lg_ppp)}) on small samples.</p>
+    <div><h3>His transition threes</h3>
+      <table><tr><th></th><th>3PA/g</th><th>3PM/g</th><th>3P%</th></tr>
+      <tr><td>Season (${r.gp} g)</td><td class="num">${f2(r.s_a)}</td><td class="num">${f2(r.s_m)}</td><td class="num">${pct(r.s_pct, 1)}</td></tr>
+      <tr><td>Last 10</td><td class="num">${f2(r.l10_a)}</td><td class="num">${f2(r.l10_m)}</td><td></td></tr></table>
+      <p style="margin-top:6px">${pct(r.share, 0)} of his threes come in transition; ${f2(r.a22)} a game are the 24–22 push.</p>
     </div>
     <div><h3>Tonight (if he plays)</h3>
-      <table><tr><td>Transition poss</td><td class="num">${f1(r.Poss)}</td></tr>
-      <tr><td>Pts per poss</td><td class="num">${f2(r.ppp)}</td></tr>
-      <tr><td><b>Transition pts</b></td><td class="num"><b>${f1(r.E)}</b></td></tr></table>
-      ${r.p_play < 0.97 ? `<p style="margin-top:6px">Chance he plays: ${pct(r.p_play)} (numbers assume he does).</p>` : ""}
+      <table><tr><td>Transition 3PA</td><td class="num">${f2(r.A)}</td></tr>
+      <tr><td>Make % used</td><td class="num">${pct(r.pct, 1)}</td></tr>
+      <tr><td><b>Transition 3PM</b></td><td class="num"><b>${f2(r.E)}</b></td></tr>
+      <tr><td>Chance of 1+ / 2+ / 3+</td><td class="num">${r.P.map((p) => pct(p)).join(" / ")}</td></tr></table>
+      <p style="margin-top:6px">Make % = his transition 3P%, pulled toward his overall 3P% on small samples.${r.p_play < 0.97 ? ` Chance he plays: ${pct(r.p_play)} (numbers assume he does).` : ""}</p>
     </div></div>`;
 }
 function txBindMin(tb) {
@@ -2379,41 +2378,38 @@ function txBindMin(tb) {
       if (r0 && Math.abs(v - r0.min0) < 0.01) delete S.minOv[pid]; else S.minOv[pid] = v;
       keepMinOv(); txList(tb);
     };
-    rng.onchange = () => set(rng.value);
     rng.oninput = () => { num.value = f1(rng.value); };
+    rng.onchange = () => set(rng.value);
     num.onchange = () => set(num.value);
     const rb = box.querySelector("[data-reset]"); if (rb) rb.onclick = () => { delete S.minOv[pid]; keepMinOv(); txList(tb); };
   });
 }
 
-/* ---------- Transition Defense ---------- */
+/* ---------- 3s Allowed ---------- */
 async function txDefenseView() {
   $("#viewctl").innerHTML = "";
   const [T, tb] = await Promise.all([txLoad("def"), txLoad("b")]);
   if (S.tab !== "t-defense") return;
-  if (!T) { $("#view").innerHTML = `<div class="list"><div class="empty">Transition defense data isn't built yet.</div></div>`; return; }
-  const opp = tonightOpp();
-  const cols = [["team", "Defense"], ["def_f", "Trans D ×"], ["d_freq", "Trans share allowed"], ["d_poss_g", "Trans poss/g"], ["d_ppp", "Pts/poss allowed"], ["d_pts_g", "Trans pts/g"],
-                ["fb_ag", "FB pts allowed"], ["fb_ag10", "FB allowed L10"], ["pot_ag", "Pts off TO allowed"], ["pace", "Pace"]];
+  if (!T || T.ready === false) { $("#view").innerHTML = txWaiting(); return; }
+  const opp = tonightOpp(), lg = T.lg;
+  const cols = [["team", "Defense"], ["def_f", "Transition 3 ×"], ["a_g", "3PA allowed/g"], ["m_g", "3PM allowed/g"], ["pct", "3P% allowed"], ["share", "Share of opp 3s"],
+                ["a22_g", "Push 3PA/g"], ["l10_a_g", "3PA/g L10"], ["def_l10", "× L10"], ["syn", "Synergy trans share"]];
   S.txDefSort = S.txDefSort || ["def_f", -1];
   const [k, dir] = S.txDefSort;
   const d = [...T.teams].sort((a, b) => k === "team" ? dir * a.team.localeCompare(b.team) : dir * ((a[k] ?? -1e9) - (b[k] ?? -1e9)));
-  const lg = T.lg;
-  const cell = (x, c) => {
-    const v = x[c];
-    if (c === "def_f") return `<span class="pill ${v >= 1.06 ? "hot" : v <= 0.94 ? "cold" : ""}">${f2(v)}</span>`;
-    if (c === "d_freq") return pct(v, 1); if (c === "d_ppp") return f2(v);
-    if (["fb_ag", "fb_ag10", "pot_ag"].includes(c)) return v == null ? txSoon() : c === "fb_ag10" && x.fb_ag != null ? `${f1(v)} <small class="${txCls((v - x.fb_ag) / x.fb_ag, 0.1)}">${v >= x.fb_ag ? "+" : "−"}${f1(Math.abs(v - x.fb_ag))}</small>` : f1(v);
-    return f1(v);
-  };
-  $("#view").innerHTML = `<p class="note"><b>Trans D ×</b> is the number the Transition board uses for volume: the share of opponents' possessions this defense lets end in transition, compared with league average (${pct(lg.freq, 1)}), pulled toward 1 early in the season${T.misc ? ", with its last-10 fast-break points allowed mixed in (25%)" : ""}. 1.10 = 10% more transition chances than average. Pts/poss allowed is the efficiency side (league ${f2(lg.ppp_def)}). Tonight's defenses are highlighted with their opponent. <b>Tap a team</b> to see the players facing it.${T.misc ? "" : " Fast-break and points-off-turnover columns fill in after the next scheduled run at home."}</p>
+  const cell = (x, c) => { const v = x[c];
+    if (c === "def_f") return txPill(v); if (c === "def_l10") return `<span class="${txCls(v - 1, 0.08)}">${f2(v)}</span>`;
+    if (["pct", "share", "syn"].includes(c)) return pct(v, 1);
+    if (c === "l10_a_g") return `${f1(v)} <small class="${txCls((v - x.a_g) / x.a_g, 0.1)}">${v >= x.a_g ? "+" : "−"}${f1(Math.abs(v - x.a_g))}</small>`;
+    return f1(v); };
+  $("#view").innerHTML = `<p class="note"><b>Transition 3 ×</b> is the number the board uses: transition threes opponents took against this defense compared with what those same shooters normally take (1.20 = 20% more), pulled toward 1.00 early, with the last 10 games blended in (25%). Raw per-game columns aren't adjusted. <b>Push</b> = the 24–22 bucket, shots right off the change of possession. Tonight's defenses are highlighted with their opponent. <b>Tap a team</b> for the players facing it and the biggest games against it.</p>
     ${S.txDdef ? `<div class="card" id="txdpanel">${txDefPanel(T.teams.find((y) => y.team === S.txDdef), T, tb, opp)}</div>` : ""}
     <div class="card scroll"><table class="sortable nowrap" id="txdeftable"><tr>${cols.map(([c, l]) => `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>
     ${d.map((x) => { const [bc] = tcol(x.team); return `<tr class="tt ${opp[x.team] ? "hl" : ""}" style="--tc:${bc};cursor:pointer" data-txd="${x.team}"><td><b>${esc(x.team)}</b> <span class="meta">${S.txDdef === x.team ? "▾" : "▸"}${opp[x.team] ? ` vs ${esc(opp[x.team])}` : ""}</span></td>
       ${cols.slice(1).map(([c]) => `<td class="num">${cell(x, c)}</td>`).join("")}</tr>`; }).join("")}
-    <tr class="lgrow"><td>League avg</td><td class="num">1.00</td><td class="num">${pct(lg.freq, 1)}</td><td></td><td class="num">${f2(lg.ppp_def)}</td><td></td><td class="num">${lg.fb_ag != null ? f1(lg.fb_ag) : ""}</td><td class="num">${lg.fb_ag10 != null ? f1(lg.fb_ag10) : ""}</td><td class="num">${lg.pot_ag != null ? f1(lg.pot_ag) : ""}</td><td class="num">${f1(lg.pace)}</td></tr>
+    <tr class="lgrow"><td>League avg</td><td class="num">1.00</td><td class="num">${f1(lg.a_g)}</td><td class="num">${f1(lg.m_g)}</td><td class="num">${pct(lg.pct, 1)}</td><td class="num">${pct(lg.share, 1)}</td><td></td><td class="num">${f1(lg.l10_a_g)}</td><td></td><td class="num">${pct(lg.syn, 1)}</td></tr>
     </table></div>
-    <p class="meta">Synergy data from ${esc(T.src)}. Transition share and pts/poss are season-long (Synergy has no last-10 split); fast-break columns are the box-score stat.</p>`;
+    <p class="meta">${esc(TX_DEF)} Through ${esc(sdate(T.through))} (${T.n_dates} nights). Synergy transition share = share of opponents' possessions that ended in transition (any shot), for context.</p>`;
   $("#view").querySelectorAll("#txdeftable th[data-k]").forEach((th) => th.onclick = () => { const c = th.dataset.k; S.txDefSort = [c, S.txDefSort[0] === c ? -S.txDefSort[1] : (c === "team" ? 1 : -1)]; txDefenseView(); });
   $("#view").querySelectorAll("tr[data-txd]").forEach((tr) => tr.onclick = () => {
     const t = tr.dataset.txd; S.txDdef = S.txDdef === t ? null : t;
@@ -2422,113 +2418,51 @@ async function txDefenseView() {
   const c = $("#txdclose"); if (c) c.onclick = (e) => { e.stopPropagation(); S.txDdef = null; txDefenseView(); };
 }
 function txDefPanel(x, T, tb, opp) {
-  const o = opp[x.team], lg = T.lg;
-  const prof = `<div class="dgrid" style="margin-bottom:12px">
-    <div><h3>Allowed</h3><table>
-      <tr><td>Transition share of opp poss</td><td class="num">${pct(x.d_freq, 1)}</td><td class="num meta">lg ${pct(lg.freq, 1)}</td></tr>
-      <tr><td>Pts per transition poss</td><td class="num">${f2(x.d_ppp)}</td><td class="num meta">lg ${f2(lg.ppp_def)}</td></tr>
-      <tr><td>Fast-break pts/g · L10</td><td class="num">${x.fb_ag != null ? `${f1(x.fb_ag)} · ${f1(x.fb_ag10)}` : txSoon()}</td><td class="num meta">${lg.fb_ag != null ? "lg " + f1(lg.fb_ag) : ""}</td></tr>
-      <tr><td>Pts off turnovers/g · L10</td><td class="num">${x.pot_ag != null ? `${f1(x.pot_ag)} · ${f1(x.pot_ag10)}` : txSoon()}</td><td></td></tr></table></div>
-    <div><h3>Why (season · L10)</h3><table>
-      <tr><td>Own turnover rate</td><td class="num">${pct(x.season.tov_pct, 1)} · ${pct(x.l10.tov_pct, 1)}</td><td class="num meta">lg ${pct(lg.tov_pct, 1)}</td></tr>
-      <tr><td>Steals given up /100 poss</td><td class="num">${f1(x.season.stl_given)} · ${f1(x.l10.stl_given)}</td><td class="num meta">lg ${f1(lg.stl_given)}</td></tr>
-      <tr><td>Offensive rebound %</td><td class="num">${pct(x.season.oreb_pct, 1)} · ${pct(x.l10.oreb_pct, 1)}</td><td class="num meta">lg ${pct(lg.oreb_pct, 1)}</td></tr>
-      <tr><td>Pace</td><td class="num">${f1(x.season.pace)} · ${f1(x.l10.pace)}</td><td class="num meta">lg ${f1(lg.pace)}</td></tr></table>
-      <p style="margin-top:6px">Live-ball turnovers (steals) and crashing the offensive glass are what usually feed the other team's break.</p></div></div>`;
-  const head = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b style="font-size:18px">${esc(x.team)} transition defense</b>
-    <span class="meta">×${f2(x.def_f)} (rank ${txRank(T.teams, "def_f", x.team)} of 30, 1 = most allowed)${o ? ` · tonight vs ${esc(o)}` : " · not playing tonight"}</span>
+  const o = opp[x.team];
+  const head = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b style="font-size:18px">${esc(x.team)} transition 3s allowed</b>
+    <span class="meta">×${f2(x.def_f)} (rank ${txRank(T.teams, "def_f", x.team)} of 30) · season ×${f2(x.def_s)} · L10 ×${f2(x.def_l10)}${o ? ` · tonight vs ${esc(o)}` : " · not playing tonight"}</span>
     <button class="btn" id="txdclose" style="margin-left:auto">Close</button></div>`;
-  if (!o || !tb) return head + prof;
-  const rows = txRows(tb).filter((r) => r.opp === x.team && (onBoard(r) || r.E >= 1) && r.p_play >= 0.03).sort((a, b) => b.E - a.E);
-  return head + prof + `<h3 style="font-family:Fraunces,Georgia,serif;font-size:16px;margin:0 0 6px">${esc(o)} players tonight</h3>
-    <div class="scroll"><table class="nowrap"><tr><th>Player</th><th>min</th><th>exp trans poss</th><th>exp trans pts</th><th>vs normal</th><th>season trans pts/g</th><th>pts/poss</th><th>share of plays</th><th>FB pts/g</th></tr>
-    ${rows.map((r) => `<tr><td><b>${esc(r.name)}</b>${r.status ? ` <span class="tag ${r.status === "out" ? "out" : ""}">${esc(r.status)}</span>` : ""}</td><td class="num">${f1(r.min)}</td><td class="num">${f1(r.Poss)}</td><td class="num"><b>${f1(r.E)}</b></td>
-      <td class="num ${txCls(r.vs)}">${sgn(r.vs)}</td><td class="num">${f1(r.s_pts_g)}</td><td class="num">${f2(r.s_ppp)}</td><td class="num">${pct(r.s_freq, 1)}</td><td class="num">${r.fb != null ? f1(r.fb) : txSoon()}</td></tr>`).join("")}</table></div>`;
-}
-
-/* ---------- Turnover Engine ---------- */
-async function txEngineView() {
-  const [T, E] = await Promise.all([txLoad("def"), txLoad("eng")]);
-  if (S.tab !== "t-engine") return;
-  if (!T || !E) { $("#viewctl").innerHTML = ""; $("#view").innerHTML = `<div class="list"><div class="empty">Turnover data isn't built yet.</div></div>`; return; }
-  S.txWin = S.txWin || "season";
-  $("#viewctl").innerHTML = `<span class="seg" id="txwin">${[["season", "Season"], ["l10", "Last 10"]].map(([k, l]) => `<button data-v="${k}" aria-pressed="${S.txWin === k}">${l}</button>`).join("")}</span>`;
-  $("#txwin").querySelectorAll("button").forEach((b) => b.onclick = () => { S.txWin = b.dataset.v; txEngineView(); });
-  const lg = T.lg, W = S.txWin, L = (k) => lg[W === "l10" ? k + "10" : k];
-  const TM = Object.fromEntries(T.teams.map((t) => [t.team, t]));
-  const edge = (x) => x == null ? "–" : `<span class="${txCls(x - 1, 0.05)}">${x >= 1 ? "+" : "−"}${Math.abs(100 * (x - 1)).toFixed(0)}%</span>`;
-  const game = (g) => {
-    const side = (s) => { const a = TM[s.team], b = TM[s.opp], [bc] = tcol(s.team);
-      return `<tr class="tt" style="--tc:${bc}"><td><b>${esc(s.team)}</b> <span class="meta">runs on ${esc(s.opp)}</span></td>
-        <td class="num"><b>${f1(s.exp_pts)}</b> <small class="${txCls(s.exp_pts / s.norm_pts - 1)}">${s.norm_pts ? sgn(s.exp_pts / s.norm_pts - 1) : ""}</small></td><td class="num">${f1(s.exp_poss)}</td>
-        <td class="num">${f1(a[W].stl)} <span class="meta">vs</span> ${f1(b[W].stl_given)}</td><td class="num">${edge(W === "l10" ? s.lb10 : s.lb)}</td>
-        <td class="num">${pct(a[W].tov_forced, 1)} <span class="meta">vs</span> ${pct(b[W].tov_pct, 1)}</td><td class="num">${W === "season" ? edge(s.to) : edge((a.l10.tov_forced / lg.tov_forced10) * (b.l10.tov_pct / lg.tov_pct10))}</td></tr>`; };
-    return `<div class="card"><h2>${esc(g.away)} @ ${esc(g.home)} <span style="font-weight:500;color:var(--soft);font-size:14px">${esc(tipLocal(g))} · pace ${f1(g.pace)} · ${f1(g.total)} exp transition pts</span></h2>
-      <div class="scroll"><table class="nowrap"><tr><th>Team</th><th>exp trans pts</th><th>exp trans poss</th><th>steals/100 vs their giveaways</th><th>live-ball edge</th><th>TO forced vs their TO rate</th><th>turnover edge</th></tr>
-      ${g.sides.map(side).join("")}</table></div></div>`;
-  };
-  const cols = [["team", "Team"], ["pace", "Pace"], ["stl", "Steals/100"], ["tov_forced", "TO forced %"], ["stl_given", "Steals given/100"], ["tov_pct", "Own TO %"], ["oreb_pct", "OREB %"], ["o_freq", "Trans share (off)"], ["o_ppp", "Trans pts/poss (off)"], ["d_freq", "Trans share (allowed)"]];
-  S.txEngSort = S.txEngSort || ["stl", -1];
-  const [k, dir] = S.txEngSort;
-  const val = (t, c) => ["o_freq", "o_ppp", "d_freq"].includes(c) ? t[c] : c === "team" ? t.team : t[W][c];
-  const rows = [...T.teams].sort((a, b) => k === "team" ? dir * a.team.localeCompare(b.team) : dir * ((val(a, k) ?? -1e9) - (val(b, k) ?? -1e9)));
-  const opp = tonightOpp();
-  const fmt = (c, v) => ["tov_forced", "tov_pct", "oreb_pct", "o_freq", "d_freq"].includes(c) ? pct(v, 1) : c === "o_ppp" ? f2(v) : f1(v);
-  $("#view").innerHTML = `<p class="note">Transition starts with a turnover or a long rebound. <b>Live-ball edge</b> pairs a team's steals with the opponent's habit of getting picked (steals given up per 100 possessions), both against league average: +20% = this side should get ~20% more pick-six-type chances than usual. <b>Turnover edge</b> does the same with all turnovers. Expected transition points use Synergy: the team's own transition volume and efficiency × the opponent's transition defense × pace. Games are ranked by both teams' expected transition points together.</p>
-    ${E.games.length ? E.games.map(game).join("") : `<div class="list"><div class="empty">No games tonight.</div></div>`}
-    <h2 style="font-family:Fraunces,Georgia,serif;margin:22px 0 8px">All 30 teams · ${W === "l10" ? "last 10 games" : "season"}</h2>
-    <div class="card scroll"><table class="sortable nowrap" id="txengtable"><tr>${cols.map(([c, l]) => `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>
-    ${rows.map((t) => { const [bc] = tcol(t.team); return `<tr class="tt ${opp[t.team] ? "hl" : ""}" style="--tc:${bc}"><td><b>${esc(t.team)}</b>${opp[t.team] ? ` <span class="meta">vs ${esc(opp[t.team])}</span>` : ""}</td>${cols.slice(1).map(([c]) => `<td class="num">${fmt(c, val(t, c))}</td>`).join("")}</tr>`; }).join("")}
-    <tr class="lgrow"><td>League avg</td><td class="num">${f1(lg.pace)}</td><td class="num">${f1(L("stl"))}</td><td class="num">${pct(L("tov_forced"), 1)}</td><td class="num">${f1(L("stl_given"))}</td><td class="num">${pct(L("tov_pct"), 1)}</td><td class="num">${pct(L("oreb_pct"), 1)}</td><td class="num">${pct(lg.off_freq, 1)}</td><td class="num">${f2(lg.ppp_off)}</td><td class="num">${pct(lg.freq, 1)}</td></tr>
-    </table></div>
-    <p class="meta">Turnovers, steals, rebounds and pace come from the box scores (per 100 possessions and per 48 minutes, so overtime doesn't inflate them); the Season / Last 10 switch changes them. Transition share and pts/poss are Synergy, season-long. ${T.off_src.startsWith("players") ? "Team transition offense is summed from players until Board 3's own Synergy team pull runs at home." : ""}</p>`;
-  $("#view").querySelectorAll("#txengtable th[data-k]").forEach((th) => th.onclick = () => { const c = th.dataset.k; S.txEngSort = [c, S.txEngSort[0] === c ? -S.txEngSort[1] : (c === "team" ? 1 : -1)]; txEngineView(); });
-}
-
-/* ---------- Transition Trends ---------- */
-async function txTrendsView() {
-  const X = await txLoad("tr");
-  if (S.tab !== "t-trends") return;
-  if (!X || !X.ready) {
-    $("#viewctl").innerHTML = "";
-    $("#view").innerHTML = `<div class="card"><h2>Waiting on the first pull at home</h2><p class="sub">Trends need fast-break points game by game, which NBA.com only gives to your Mac. The scheduled run backfills the season about 40 nights at a time, so this fills in over tomorrow's first two runs (8:20 AM and 12:20 PM CT), then adds each night after that.</p></div>`;
-    return;
+  let tonight = "";
+  if (o && tb && tb.ready !== false) {
+    const rows = txRows(tb).filter((r) => r.opp === x.team && onBoard(r) && r.p_play >= 0.03).sort((a, b) => b.E - a.E);
+    tonight = `<h3 style="font-family:Fraunces,Georgia,serif;font-size:16px;margin:0 0 6px">${esc(o)} players tonight</h3>
+    <div class="scroll"><table class="nowrap"><tr><th>Player</th><th>min</th><th>exp trans 3PA</th><th>exp trans 3PM</th><th>vs normal</th><th>1+</th><th>season 3PA/g</th><th>3P%</th><th>share of his 3s</th></tr>
+    ${rows.map((r) => `<tr><td><b>${esc(r.name)}</b>${r.status ? ` <span class="tag ${r.status === "out" ? "out" : ""}">${esc(r.status)}</span>` : ""}</td><td class="num">${f1(r.min)}</td><td class="num">${f2(r.A)}</td><td class="num"><b>${f2(r.E)}</b></td>
+      <td class="num ${txCls(r.vs)}">${sgn(r.vs)}</td><td class="num">${pct(r.P[0])}</td><td class="num">${f2(r.s_a)}</td><td class="num">${pct(r.s_pct, 0)}</td><td class="num">${pct(r.share, 0)}</td></tr>`).join("")}</table></div>`;
   }
-  S.txTv = S.txTv || "players"; S.txTt = S.txTt || "all"; S.txTopen = S.txTopen || new Set();
+  const top = `<h3 style="font-family:Fraunces,Georgia,serif;font-size:16px;margin:14px 0 6px">Most transition threes against ${esc(x.team)} in a game</h3>
+    <table class="nowrap" style="width:auto"><tr><th>Date</th><th>Player</th><th>Team</th><th>3PM-A</th></tr>
+    ${x.top.map((g) => `<tr><td>${esc(sdate(g[0]))}</td><td><b>${esc(g[1])}</b></td><td>${esc(g[2])}</td><td class="num">${g[4]}-${g[3]}</td></tr>`).join("")}</table>`;
+  return head + tonight + top;
+}
+
+/* ---------- Shooters ---------- */
+async function txShootersView() {
+  const X = await txLoad("sh");
+  if (S.tab !== "t-shooters") return;
+  if (!X || X.ready === false) { $("#viewctl").innerHTML = ""; $("#view").innerHTML = txWaiting(); return; }
+  S.txTt = S.txTt || "all"; S.txSopen = S.txSopen || new Set();
   const teams = [...new Set(X.players.map((p) => p.team))].sort(), opp = tonightOpp();
-  $("#viewctl").innerHTML = `<span class="seg" id="txtv">${[["players", "Players"], ["teams", "Teams"]].map(([k, l]) => `<button data-v="${k}" aria-pressed="${S.txTv === k}">${l}</button>`).join("")}</span>
-    ${S.txTv === "players" ? `<select id="txtt" aria-label="Team"><option value="all">All teams</option><option value="tonight">Playing tonight</option>${teams.map((t) => `<option value="${t}">${t}</option>`).join("")}</select>` : ""}`;
-  $("#txtv").querySelectorAll("button").forEach((b) => b.onclick = () => { S.txTv = b.dataset.v; txTrendsView(); });
-  if ($("#txtt")) { $("#txtt").value = S.txTt; $("#txtt").onchange = (e) => { S.txTt = e.target.value; txTrendsView(); }; }
-  const d = (a, b) => a == null || b == null ? null : a - b;
-  const sg = (x, k = 1) => x == null ? "–" : `<span class="${txCls(x, k === 1 ? 0.4 : 0.5)}">${x > 0 ? "+" : x < 0 ? "−" : "±"}${Math.abs(x).toFixed(1)}</span>`;
-  if (S.txTv === "teams") {
-    const cols = [["team", "Team"], ["fb", "FB pts/g"], ["fb10", "L10"], ["fb5", "L5"], ["dfb", "L10 vs season"], ["fba", "FB allowed/g"], ["fba10", "Allowed L10"], ["fba5", "Allowed L5"], ["dfba", "L10 vs season"]];
-    const rows = X.teams.map((t) => ({ ...t, dfb: d(t.fb10, t.fb), dfba: d(t.fba10, t.fba) }));
-    S.txTtSort = S.txTtSort || ["dfb", -1]; const [k, dir] = S.txTtSort;
-    rows.sort((a, b) => k === "team" ? dir * a.team.localeCompare(b.team) : dir * ((a[k] ?? -1e9) - (b[k] ?? -1e9)));
-    $("#view").innerHTML = `<p class="note">Fast-break points scored and allowed per game, season vs the last 10 and 5. Through ${esc(sdate(X.through))}.</p>
-      <div class="card scroll"><table class="sortable nowrap" id="txtrt"><tr>${cols.map(([c, l]) => `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>
-      ${rows.map((t) => { const [bc] = tcol(t.team); return `<tr class="tt ${opp[t.team] ? "hl" : ""}" style="--tc:${bc}"><td><b>${esc(t.team)}</b>${opp[t.team] ? ` <span class="meta">vs ${esc(opp[t.team])}</span>` : ""}</td><td class="num">${f1(t.fb)}</td><td class="num">${f1(t.fb10)}</td><td class="num">${f1(t.fb5)}</td><td class="num">${sg(t.dfb, 2)}</td>
-        <td class="num">${f1(t.fba)}</td><td class="num">${f1(t.fba10)}</td><td class="num">${f1(t.fba5)}</td><td class="num">${sg(t.dfba, 2)}</td></tr>`; }).join("")}</table></div>`;
-    $("#view").querySelectorAll("#txtrt th[data-k]").forEach((th) => th.onclick = () => { const c = th.dataset.k; S.txTtSort = [c, S.txTtSort[0] === c ? -S.txTtSort[1] : (c === "team" ? 1 : -1)]; txTrendsView(); });
-    return;
-  }
-  let ps = X.players.map((p) => ({ ...p, fb: p.season.fb, fb10: p.l10.fb, fb5: p.l5.fb, dfb: d(p.l10.fb, p.season.fb), d36: d(p.l10.fb36, p.season.fb36), m10: d(p.l10.min, p.season.min) }));
+  const fac = S.tx.def && S.tx.def.teams ? Object.fromEntries(S.tx.def.teams.map((t) => [t.team, t.def_f])) : {};
+  $("#viewctl").innerHTML = `<select id="txtt" aria-label="Team"><option value="all">All teams</option><option value="tonight">Playing tonight</option>${teams.map((t) => `<option value="${t}">${t}</option>`).join("")}</select>`;
+  $("#txtt").value = S.txTt; $("#txtt").onchange = (e) => { S.txTt = e.target.value; txShootersView(); };
+  if (!S.tx.def) txLoad("def").then(() => { if (S.tab === "t-shooters") txShootersView(); });
+  let ps = X.players.map((p) => ({ ...p, name_: p.name, a: p.s.a, m: p.s.m, pc: p.s.pct, share: p.s.share, p36: p.s.p36, a22: p.s.a22, l10: p.l10.a, l5: p.l5.a, d10: p.l10.a - p.s.a }));
   if (S.txTt === "tonight") ps = ps.filter((p) => opp[p.team]); else if (S.txTt !== "all") ps = ps.filter((p) => p.team === S.txTt);
-  const cols = [["name", "Player"], ["team", "Team"], ["fb", "FB pts/g"], ["fb10", "L10"], ["fb5", "L5"], ["dfb", "L10 vs season"], ["d36", "Per 36 change"], ["m10", "Min change"]];
-  S.txTpSort = S.txTpSort || ["dfb", -1]; const [k, dir] = S.txTpSort;
+  const cols = [["name", "Player"], ["team", "Team"], ["a", "Trans 3PA/g"], ["m", "3PM/g"], ["pc", "3P%"], ["share", "Share of his 3s"], ["p36", "3PA per 36"], ["a22", "Push 3PA/g"], ["l10", "3PA/g L10"], ["l5", "L5"], ["d10", "L10 vs season"]];
+  S.txSSort = S.txSSort || ["a", -1]; const [k, dir] = S.txSSort;
   ps.sort((a, b) => ["name", "team"].includes(k) ? dir * a[k].localeCompare(b[k]) : dir * ((a[k] ?? -1e9) - (b[k] ?? -1e9)));
-  $("#view").innerHTML = `<p class="note">Fast-break points per game (box score) over his last 10 and 5 games against his season. <b>Per 36 change</b> takes minutes out, so a jump there means he's running more, not just playing more. Players averaging 12+ minutes with 5+ games. Through ${esc(sdate(X.through))}. Tap a player for his last 10.</p>
-    <div class="card scroll"><table class="sortable nowrap" id="txtrp"><tr>${cols.map(([c, l]) => `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>
-    ${ps.slice(0, 250).map((p) => { const [bc] = tcol(p.team); return `<tr class="tt" style="--tc:${bc};cursor:pointer" data-txp="${p.pid}"><td><b>${esc(p.name)}</b> <span class="meta">${S.txTopen.has(p.pid) ? "▾" : "▸"}</span></td><td>${esc(p.team)}${opp[p.team] ? ` <span class="meta">vs ${esc(opp[p.team])}</span>` : ""}</td>
-      <td class="num">${f1(p.fb)}</td><td class="num">${f1(p.fb10)}</td><td class="num">${f1(p.fb5)}</td><td class="num">${sg(p.dfb)}</td><td class="num">${sg(p.d36)}</td><td class="num">${sg(p.m10, 2)}</td></tr>
-      ${S.txTopen.has(p.pid) ? `<tr><td colspan="${cols.length}" style="padding:6px 0 12px 14px;background:var(--hover)"><table class="nowrap" style="width:auto"><tr><th>Date</th><th>Opp</th><th>Min</th><th>FB pts</th><th>Pts off TO</th><th>Pts</th></tr>
-        ${p.log.slice().reverse().map((g) => `<tr><td>${esc(sdate(g[0]))}</td><td>${g[2] ? "vs" : "@"} ${esc(g[1])}</td><td class="num">${g[3] ?? "–"}</td><td class="num"><b>${g[4]}</b></td><td class="num">${g[5] ?? "–"}</td><td class="num">${g[6] ?? "–"}</td></tr>`).join("")}
-        <tr class="lgrow"><td colspan="2">Season avg (${p.season.g} g)</td><td class="num">${f1(p.season.min)}</td><td class="num">${f1(p.season.fb)}</td><td class="num">${f1(p.season.pot)}</td><td></td></tr></table></td></tr>` : ""}`; }).join("")}
+  const sg = (x) => x == null ? "–" : `<span class="${txCls(x, 0.25)}">${x > 0 ? "+" : x < 0 ? "−" : "±"}${Math.abs(x).toFixed(2)}</span>`;
+  $("#view").innerHTML = `<p class="note">Who takes transition threes. <b>Share of his 3s</b> = how much of his three-point diet comes before the defense sets; <b>per 36</b> takes minutes out. Rotation players (${10}+ minutes, 5+ games). Through ${esc(sdate(X.through))}. Tap a player for his last 10, with each opponent's transition-3 factor.</p>
+    <div class="card scroll"><table class="sortable nowrap" id="txsh"><tr>${cols.map(([c, l]) => `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>
+    ${ps.slice(0, 250).map((p) => { const [bc] = tcol(p.team); return `<tr class="tt" style="--tc:${bc};cursor:pointer" data-txs="${p.pid}"><td><b>${esc(p.name)}</b> <span class="meta">${S.txSopen.has(p.pid) ? "▾" : "▸"}</span></td><td>${esc(p.team)}${opp[p.team] ? ` <span class="meta">vs ${esc(opp[p.team])}</span>` : ""}</td>
+      <td class="num"><b>${f2(p.a)}</b></td><td class="num">${f2(p.m)}</td><td class="num">${pct(p.pc, 1)}</td><td class="num">${pct(p.share, 0)}</td><td class="num">${f2(p.p36)}</td><td class="num">${f2(p.a22)}</td><td class="num">${f2(p.l10)}</td><td class="num">${f2(p.l5)}</td><td class="num">${sg(p.d10)}</td></tr>
+      ${S.txSopen.has(p.pid) ? `<tr><td colspan="${cols.length}" style="padding:6px 0 12px 14px;background:var(--hover)"><table class="nowrap" style="width:auto"><tr><th>Date</th><th>Opp</th><th>opp ×</th><th>Min</th><th>Trans 3PM-A</th><th>Push 3PA</th><th>All 3PM-A</th></tr>
+        ${p.log.slice().reverse().map((g) => `<tr><td>${esc(sdate(g[0]))}</td><td>${g[2] ? "vs" : "@"} ${esc(g[1])}</td><td class="num">${fac[g[1]] != null ? f2(fac[g[1]]) : "–"}</td><td class="num">${g[3]}</td><td class="num"><b>${g[5]}-${g[4]}</b></td><td class="num">${g[6]}</td><td class="num">${g[8]}-${g[7]}</td></tr>`).join("")}
+        <tr class="lgrow"><td colspan="3">Season avg (${p.s.g} g)</td><td class="num">${f1(p.s.min)}</td><td class="num">${f1(p.s.m)}-${f1(p.s.a)}</td><td class="num">${f1(p.s.a22)}</td><td class="num">${f1(p.s.fg3a)} 3PA</td></tr></table></td></tr>` : ""}`; }).join("")}
     </table></div>`;
-  $("#view").querySelectorAll("#txtrp th[data-k]").forEach((th) => th.onclick = () => { const c = th.dataset.k; S.txTpSort = [c, S.txTpSort[0] === c ? -S.txTpSort[1] : (["name", "team"].includes(c) ? 1 : -1)]; txTrendsView(); });
-  $("#view").querySelectorAll("tr[data-txp]").forEach((tr) => tr.onclick = () => { const p = Number(tr.dataset.txp); S.txTopen.has(p) ? S.txTopen.delete(p) : S.txTopen.add(p); txTrendsView(); });
+  $("#view").querySelectorAll("#txsh th[data-k]").forEach((th) => th.onclick = () => { const c = th.dataset.k; S.txSSort = [c, S.txSSort[0] === c ? -S.txSSort[1] : (["name", "team"].includes(c) ? 1 : -1)]; txShootersView(); });
+  $("#view").querySelectorAll("tr[data-txs]").forEach((tr) => tr.onclick = () => { const p = Number(tr.dataset.txs); S.txSopen.has(p) ? S.txSopen.delete(p) : S.txSopen.add(p); txShootersView(); });
 }
 
 /* ---------- the switch ---------- */
@@ -2584,6 +2518,7 @@ window.addEventListener("hashchange", () => { const t = location.hash.slice(1) |
 
 const MODE_TABS = new Set(["board", "funnels", "teams", "trends", "blowouts", "results"]);
 function render() {
+  if (isTx(S.tab) && !document.querySelector(`#navT button[data-tab="${S.tab}"]`)) { S.tab = "t-home"; history.replaceState(null, "", "#t-home"); }   // old links to retired tabs
   const home = S.tab === "home" || S.tab === "t-home";
   setSide(isTx(S.tab));
   try { localStorage.setItem(isTx(S.tab) ? "nba3-last-tr" : "nba3-last-3pt", S.tab); } catch (e) {}
@@ -2601,7 +2536,7 @@ function render() {
   $("#more").classList.toggle("active", !!inMore);
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
   $("#mode").style.display = MODE_TABS.has(S.tab) ? "" : "none";   // only where C&S vs all threes changes something
-  (({ "t-board": txBoardView, "t-defense": txDefenseView, "t-engine": txEngineView, "t-trends": txTrendsView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
+  (({ "t-board": txBoardView, "t-defense": txDefenseView, "t-shooters": txShootersView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => goTab(b.dataset.tab));
 function closeMore() { $("#more").classList.remove("open"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
