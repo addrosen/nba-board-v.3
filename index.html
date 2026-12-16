@@ -353,6 +353,19 @@ td.t3h small{display:block;font-size:10px;font-weight:600;opacity:.75;line-heigh
 .tabs[hidden]{display:none}
 body.txside .tabs button[aria-selected=true]{border-bottom-color:var(--blue)}
 body.txside .bar i{background:var(--blue)}
+/* ---------- Targets ---------- */
+.tgbtn{font:inherit;font-size:13px;background:var(--wash);border:1px solid var(--rule);border-radius:4px;padding:3px 8px;cursor:pointer;color:var(--ink);white-space:nowrap}
+.tgbtn .caret{font-size:10px;margin-left:4px;opacity:.7}
+tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
+table.tgfit{width:100%;border-collapse:collapse;font-size:13px}
+table.tgfit th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--soft);text-align:right;padding:4px 6px;border-bottom:1px solid var(--rule);white-space:nowrap}
+table.tgfit td{padding:6px;border-bottom:1px dashed var(--rule);vertical-align:top}
+table.tgfit td.num{text-align:right;white-space:nowrap}
+table.tgfit td:nth-child(2){white-space:nowrap}
+table.tgfit td.why{min-width:260px}
+table.tgfit td.why .pill{margin:0 4px 4px 0;font-weight:600;font-size:11.5px}
+.tgflag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin:0 4px 4px 0}
+.tgflag.warn{background:var(--warn);color:var(--warn-ink)} .tgflag.mild{background:var(--wash);color:var(--warn-ink)}
 </style>
 </head>
 <body>
@@ -2256,53 +2269,173 @@ function t3Teams(T, W) {
 const TG_CUT = 0.40;   // Target / Avoid: about the top and bottom quarter of every defense-night since Nov 16
 const tgFac = (f) => f == null ? "–" : `<span class="pill ${f >= 1.06 ? "hot" : f <= 0.94 ? "cold" : ""}">×${f2(f)}</span>`;
 const sgn2 = (x) => x == null || isNaN(x) ? "–" : (x > 0.005 ? "+" : x < -0.005 ? "−" : "±") + Math.abs(x).toFixed(2);
+const sgnN = (x, d = 1) => x == null || isNaN(x) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(d);
 const lastName = (n) => { const p = String(n || "").split(" "); return p.length > 1 ? p.slice(1).join(" ") : n; };
+const TG_Z = { c: { f: "cdef", a0: "c3a0", k: "c3_a", hit: 1, lab: "Corner", sh: "C" }, a: { f: "adef", a0: "atba0", k: "atb_a", hit: 2, lab: "Above break", sh: "ATB" } };
+const TG_W = { vol: 0.70, steady: 0.15, min: 0.15 }, TG_RECENT = 0.30, TG_SPLIT_K = 20, TG_ZONE = 1.03;
+function tgMinStats(pid) {   // season minutes per 48, same math as the Minutes tab
+  if (!S.mn || !S.mn.players || !S.mn.players[pid]) return null;
+  const w = S.mnWin; S.mnWin = "season"; S.mnBlow = S.mnBlow || "all"; S.mnExit = S.mnExit || "keep"; S.mnF = S.mnF || {};
+  let s = null; try { s = mnStats(pid, false); } catch (e) { s = null; }
+  S.mnWin = w; return s;
+}
+function tgFits(x, doc, rowsOff, date) {
+  // problem zones: where this defense lets opponents take more C&S threes than normal
+  const zones = Object.entries(TG_Z).map(([z, Z]) => ({ z, Z, w: Math.max(0, (x.d[Z.f] ?? 1) - 1) })).filter((q) => q.w >= TG_ZONE - 1);
+  if (!zones.length || !doc) return { zones, fits: [] };
+  const F = doc.fields, im = F.indexOf("min");
+  const G = doc.games.filter((g) => g.date < date).sort((a, b) => a.date < b.date ? -1 : 1);
+  const played = (g, pid) => { const v = g.p[pid]; return !!(v && v[im] > 0); };
+  // regulars (8+ games, 20+ min) and which of them are out tonight
+  const regs = Object.keys(doc.players).filter((pid) => doc.players[pid].cur !== false).filter((pid) => {
+    const m = G.filter((g) => played(g, pid)).map((g) => g.p[pid][im]); return m.length >= 8 && m.reduce((s, v) => s + v, 0) / m.length >= 20; });
+  const rowBy = Object.fromEntries(rowsOff.map((r) => [String(r.pid), r]));
+  const outs = regs.filter((pid) => !rowBy[pid] || (rowBy[pid].p_play ?? 0) < 0.5);
+  const ins = regs.filter((pid) => rowBy[pid] && (rowBy[pid].p_play ?? 0) >= 0.5);
+  const avgMin = (pid) => { const m = G.filter((g) => played(g, pid)).map((g) => g.p[pid][im]); return m.length ? m.reduce((s, v) => s + v, 0) / m.length : 0; };
+  let splitOuts = outs.slice();
+  const nm = (pid) => lastName((doc.players[pid] || {}).name || (rowBy[pid] || {}).name || pid);
+  const rate = (arr, k) => { const m = arr.reduce((s, h) => s + h.min, 0); return m > 0 ? arr.reduce((s, h) => s + h[k], 0) / m * 36 : null; };
+  const perG = (arr, k) => arr.length ? arr.reduce((s, h) => s + h[k], 0) / arr.length : null;
+  const hist = (pid) => { const out = []; for (const g of G) if (played(g, pid)) { const v = g.p[pid]; const h = { g, min: v[im] }; for (const q of Object.values(TG_Z)) h[q.k] = v[F.indexOf(q.k)] || 0; out.push(h); } return out; };
+  // team ranks in each zone (season attempts per game, 5+ games) for "top volume"
+  const rank = {};
+  for (const q of zones) {
+    const vals = Object.keys(doc.players).map((pid) => { const h = hist(pid); return [pid, h.length >= 5 ? perG(h, q.Z.k) : null]; }).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]);
+    rank[q.z] = Object.fromEntries(vals.map(([pid], i) => [pid, i + 1]));
+  }
+  const fits = [];
+  for (const r of rowsOff) {
+    const p = r.p_play || 0; if (p <= 0 || !(r.min > 0)) continue;
+    const pid = String(r.pid), h = hist(pid), few = h.length < 5, tags = [];
+    const without = (os) => h.filter((e) => os.every((o) => !played(e.g, o)));
+    let so = outs.slice(); if (so.length > 1 && without(so).length < 3) so = [so.slice().sort((a, b) => avgMin(b) - avgMin(a))[0]];
+    const sel = so.length ? without(so) : [];
+    const rest = so.length ? h.filter((e) => !so.every((o) => !played(e.g, o))) : h;
+    const per = {}; let W = 0, A = 0;
+    for (const q of zones) {
+      const k = q.Z.k, s = rate(h, k), l10 = rate(h.slice(-10), k), l5 = rate(h.slice(-5), k);
+      let base = few || s == null ? r[q.Z.a0] / r.min * 36 : (1 - TG_RECENT) * s + TG_RECENT * (l10 ?? s);
+      const sp = sel.length ? rate(sel, k) : null;
+      const rt = sp != null ? (sel.length * sp + TG_SPLIT_K * base) / (sel.length + TG_SPLIT_K) : base;
+      const att = p * r.min / 36 * rt, extra = att * q.w;
+      const last10 = h.slice(-10);
+      per[q.z] = { s, l5, sp, wo: rate(rest, k), att, extra, gS: perG(h, k), g10: perG(last10, k), g5: perG(h.slice(-5), k),
+                   hit: last10.length ? last10.filter((e) => e[k] >= q.Z.hit).length : null, n10: last10.length };
+      W += extra; A += att;
+    }
+    if (W <= 0) continue;
+    const wsum = (f) => zones.reduce((s, q) => s + per[q.z].extra * f(per[q.z], q), 0) / W;
+    const steady = zones.every((q) => per[q.z].n10) ? wsum((v) => v.hit / v.n10) : 0.5;
+    const ms = tgMinStats(pid), mt = ms ? mnTier(ms) : null;
+    const minScore = ms && ms.sd != null && ms.n >= 5 ? Math.max(0, Math.min(1, (9 - ms.sd) / (9 - 3.5))) : 0.5;
+    // why he fits
+    const prim = zones.slice().sort((a, b) => per[b.z].extra - per[a.z].extra)[0];
+    const rk = rank[prim.z][pid];
+    if (rk && rk <= 2) tags.push(["hot", `#${rk} on ${esc(r.team)} in ${prim.Z.lab.toLowerCase()} C&S attempts`]);
+    if (!few && steady >= 0.7) tags.push(["hot", `Steady volume: ${zones.map((q) => `${per[q.z].hit}/${per[q.z].n10} games with ${q.Z.hit}+ ${q.Z.sh}`).join(", ")}`]);
+    const wz = zones.reduce((s, q) => s + q.w, 0), lw = (f) => zones.reduce((s, q) => s + q.w * (f(per[q.z]) ?? 0), 0) / wz;
+    const s36 = lw((v) => v.s), l536 = lw((v) => v.l5);
+    if (h.length >= 8 && s36 > 0 && l536 >= 1.25 * s36 && l536 - s36 >= 0.5) tags.push(["hot", `Trending up: ${f1(l536)} per 36 last 5 vs ${f1(s36)} season`]);
+    if (h.length >= 8 && s36 > 0 && l536 <= 0.75 * s36 && s36 - l536 >= 0.5) tags.push(["cold", `Trending down: ${f1(l536)} per 36 last 5 vs ${f1(s36)} season`]);
+    if (zones.length === 2 && zones.every((q) => per[q.z].extra >= 0.3 * W)) tags.push(["hot", "Volume in both problem zones"]);
+    if (sel.length >= 3 && so.length) {
+      const spT = lw((v) => v.sp), woT = lw((v) => v.wo), who = so.map(nm).join(" + ");
+      if (woT > 0 && spT >= 1.2 * woT && spT - woT >= 0.5) tags.push(["hot", `More with ${esc(who)} out: ${f1(spT)} per 36 in ${sel.length} games vs ${f1(woT)}`]);
+      if (woT > 0 && spT <= 0.8 * woT && woT - spT >= 0.5) tags.push(["cold", `Fewer with ${esc(who)} out: ${f1(spT)} per 36 in ${sel.length} games vs ${f1(woT)}`]);
+    }
+    const back = ins.filter((o) => o !== pid && h.slice(-5).filter((e) => !played(e.g, o)).length >= 2);
+    if (back.length) tags.push(["cold", `Back tonight: ${esc(back.map(nm).join(", "))} sat in some of his last 5, so his recent numbers may run high`]);
+    if (r.nmin && r.min - r.nmin >= 4) tags.push(["hot", `More minutes tonight: ${f1(r.min)} vs ${f1(r.nmin)} normal`]);
+    if (r.nmin && r.nmin - r.min >= 4) tags.push(["cold", `Fewer minutes tonight: ${f1(r.min)} vs ${f1(r.nmin)} normal`]);
+    if (p < 0.95) tags.push(["cold", `${Math.round(100 * p)}% to play`]);
+    let flag = null;
+    if (few) flag = ["warn", `Only ${h.length} game${h.length === 1 ? "" : "s"} on this team: leaning on the model's normal rate`];
+    else if (mt && mt[1] === "Volatile") flag = ["warn", `Volatile minutes: ±${f1(ms.sd)} a game (per 48)`];
+    else if (mt && mt[1] === "Shaky") flag = ["mild", `Shaky minutes: ±${f1(ms.sd)} a game (per 48)`];
+    fits.push({ r, pid, W, A, per, steady, minScore, ms, mt, tags, flag, few });
+  }
+  return { zones, fits, outs: outs.map(nm) };
+}
 async function targetsView() {
   if (S.t3 == null) { try { S.t3 = await getJSON("data/team3pa.json"); } catch (e) { S.t3 = false; } }
+  if (S.mn === undefined) { try { S.mn = await getJSON("data/minutes.json"); } catch (e) { S.mn = false; } }
+  const offs = [...new Set((S.b.games || []).flatMap((g) => [g.away, g.home]))];
+  await Promise.all(offs.map((t) => cardDoc(t)));
   if (S.tab !== "targets") return;
   $("#viewctl").innerHTML = "";
+  S.tgOpen = S.tgOpen || new Set();
   const D = Object.fromEntries((S.b.defense || []).map((d) => [d.team, d]));
   const T3 = S.t3 && S.t3.T && S.t3.T[S.date] ? t3Teams(S.t3.T[S.date], S.t3.w) : null, N = S.t3 ? S.t3.norm : null;
   const tips = {}; for (const g of S.b.games) { tips[g.away] = tips[g.home] = tipLocal(g); }
-  const by = {};
-  for (const r of rowsNow()) {
-    const x = by[r.opp] || (by[r.opp] = { def: r.opp, off: r.team, gc: 0, ga: 0, pl: [] }), p = r.p_play || 0;
+  const all = rowsNow(), by = {};
+  for (const r of all) {
+    const x = by[r.opp] || (by[r.opp] = { def: r.opp, off: r.team, gc: 0, ga: 0 }), p = r.p_play || 0;
     x.gc += p * (r.c3a - r.c3a0) * r.cs_pct; x.ga += p * (r.atba - r.atba0) * r.cs_pct;
-    if (p > 0) x.pl.push(r);
   }
   const rows = Object.values(by).filter((x) => D[x.def]).map((x) => {
-    const d = D[x.def], g = x.gc + x.ga, zone = d.cdef - 1 >= d.adef - 1 ? "c" : "a";
-    const fits = x.pl.map((r) => ({ r, v: (r.p_play || 0) * (zone === "c" ? r.c3a : r.atba) })).sort((a, b) => b.v - a.v).slice(0, 3);
+    const d = D[x.def], g = x.gc + x.ga;
     const tr = d.l10_cs_3pa != null && d.cs_pg ? d.l10_cs_3pa - d.cs_pg : null;
     const vol = T3 && T3[x.off] && N && N[x.def] ? T3[x.off].a - N[x.def].d : null;
-    return { ...x, d, g, zone, fits, tr, vol, cdef: d.cdef, adef: d.adef, tier: g >= TG_CUT ? 2 : g <= -TG_CUT ? 0 : 1 };
+    const y = { ...x, d, g, tr, vol, cdef: d.cdef, adef: d.adef, tier: g >= TG_CUT ? 2 : g <= -TG_CUT ? 0 : 1 };
+    Object.assign(y, tgFits(y, S.tcDocs[x.off], all.filter((r) => r.team === x.off), S.date));
+    return y;
   });
   if (!rows.length) { $("#view").innerHTML = `<div class="list"><div class="empty">No games on this night's board.</div></div>`; return; }
+  // fit score: volume relative to the best fit on tonight's slate, plus zone steadiness and minutes steadiness
+  const maxW = Math.max(1e-9, ...rows.flatMap((y) => y.fits.map((f) => f.W)));
+  for (const y of rows) {
+    for (const f of y.fits) f.score = Math.round(100 * (TG_W.vol * f.W / maxW + TG_W.steady * f.steady + TG_W.min * f.minScore));
+    y.fits = y.fits.filter((f) => f.W / maxW >= 0.08).sort((a, b) => b.score - a.score).slice(0, 8);
+    y.top = y.fits.length ? y.fits[0].score : null;
+  }
   S.tgs = S.tgs || ["g", -1];
   const [k, dir] = S.tgs;
   rows.sort((a, b) => k === "def" ? dir * a.def.localeCompare(b.def) : dir * ((a[k] ?? -1e9) - (b[k] ?? -1e9)));
-  const cols = [["def", "Defense"], ["tier", "Tier"], ["g", "Extra C&amp;S makes"], ["cdef", "Corner"], ["adef", "Above break"], ["tr", "C&amp;S 3PA allowed, L10 vs season"], ["vol", "Game 3PA vs its normal"], [null, "Who fits"]];
+  const cols = [["def", "Defense"], ["tier", "Tier"], ["g", "Extra C&amp;S makes"], ["cdef", "Corner"], ["adef", "Above break"], ["tr", "C&amp;S 3PA allowed, L10 vs season"], ["vol", "Game 3PA vs its normal"], ["top", "Fits"]];
   const TIER = [["Avoid", "cold"], ["Neutral", ""], ["Target", "hot"]];
-  const head = `<tr>${cols.map(([c, l]) => c ? `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>` : `<th>${l}</th>`).join("")}</tr>`;
+  const head = `<tr>${cols.map(([c, l]) => `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>`;
+  const scorePill = (s) => `<span class="pill ${s >= 70 ? "hot" : ""}" style="${s >= 70 ? "" : "background:var(--wash)"}">${s}</span>`;
+  const g1 = (v) => v == null ? "–" : f1(v);
+  const fitTable = (y) => {
+    if (!y.zones.length) return `<p class="meta">No problem zone tonight: ${esc(y.def)} isn't letting opponents take at least 3% more than their normal C&amp;S attempts in the corner or above the break.</p>`;
+    if (!y.fits.length) return `<p class="meta">No opposing shooter has real volume in ${esc(y.def)}'s problem zone tonight.</p>`;
+    const zl = y.zones.map((q) => `${q.Z.lab} ×${f2(1 + q.w)}`).join(" and ");
+    const zs = (f, key) => y.zones.map((q) => g1(f.per[q.z][key])).join(" / ");
+    const zh = y.zones.map((q) => q.Z.sh).join(" / ");
+    return `<p class="meta"><b>Problem zone${y.zones.length > 1 ? "s" : ""}:</b> ${zl}.${y.outs && y.outs.length ? ` <b>${esc(y.off)} regulars out:</b> ${esc(y.outs.join(", "))} (with fewer than 3 games where all of them sat, the split uses the biggest one alone).` : ""}</p>
+      <table class="tgfit"><tr><th>#</th><th>Player</th><th>Fit</th><th title="Expected C&amp;S attempts in the problem zone(s) tonight">Tonight</th><th>Season /g</th><th>L10 /g</th><th>L5 /g</th><th>Minutes</th><th style="text-align:left">Why he fits</th></tr>
+      ${y.fits.map((f, i) => `<tr>
+        <td class="num">${i + 1}</td>
+        <td><b>${esc(f.r.name)}</b> <span class="meta">${esc(f.r.pos || "")} · ${f1(f.r.min)} min</span></td>
+        <td class="num">${scorePill(f.score)}</td>
+        <td class="num"><b>${f1(f.A)}</b><small class="meta"> ${zh}</small></td>
+        <td class="num">${zs(f, "gS")}</td><td class="num">${zs(f, "g10")}</td><td class="num">${zs(f, "g5")}</td>
+        <td class="num">${f.mt ? `<span class="tag mn ${f.mt[2]}">${f.mt[1]}</span>` : "–"}</td>
+        <td class="why">${f.flag ? `<span class="tgflag ${f.flag[0]}">⚠ ${f.flag[1]}</span>` : ""}${f.tags.map(([c, t]) => `<span class="pill ${c}" style="${c ? "" : "background:var(--wash)"}">${t}</span>`).join("")}${!f.flag && !f.tags.length ? `<span class="meta">Volume only</span>` : ""}</td></tr>`).join("")}
+      </table>`;
+  };
   const body = rows.map((x) => {
-    const [bc] = tcol(x.def), [tl, tc] = TIER[x.tier];
-    const fit = x.fits.map((f) => `${esc(lastName(f.r.name))} <span class="meta">${f1(f.v)}</span>`).join(" · ");
+    const [bc] = tcol(x.def), [tl, tc] = TIER[x.tier], open = S.tgOpen.has(x.def), f0 = x.fits[0];
     return `<tr class="tt" style="--tc:${bc}">
       <td><b>${esc(x.def)}</b> <span class="meta">vs ${esc(x.off)}${tips[x.def] ? " · " + esc(tips[x.def]) : ""}</span></td>
       <td><span class="pill ${tc}" style="${tc ? "" : "background:var(--wash)"}">${tl}</span></td>
       <td class="num t3h"><b>${sgn2(x.g)}</b><small>corner ${sgn2(x.gc)} · above ${sgn2(x.ga)}</small></td>
       <td class="num">${tgFac(x.cdef)}</td><td class="num">${tgFac(x.adef)}</td>
-      <td class="num t3h ${x.tr > 1.5 ? "up" : x.tr < -1.5 ? "dn" : ""}">${x.tr == null ? "–" : (x.tr > 0 ? "+" : x.tr < 0 ? "−" : "±") + Math.abs(x.tr).toFixed(1)}<small>${f1(x.d.l10_cs_3pa)} vs ${f1(x.d.cs_pg)}</small></td>
-      <td class="num ${x.vol > 1.5 ? "up" : x.vol < -1.5 ? "dn" : ""}">${x.vol == null ? "–" : (x.vol > 0 ? "+" : x.vol < 0 ? "−" : "±") + Math.abs(x.vol).toFixed(1)}</td>
-      <td><span class="meta">${x.zone === "c" ? "Corner" : "Above break"}:</span> ${fit || "–"}</td></tr>`;
+      <td class="num t3h ${x.tr > 1.5 ? "up" : x.tr < -1.5 ? "dn" : ""}">${sgnN(x.tr)}<small>${f1(x.d.l10_cs_3pa)} vs ${f1(x.d.cs_pg)}</small></td>
+      <td class="num ${x.vol > 1.5 ? "up" : x.vol < -1.5 ? "dn" : ""}">${sgnN(x.vol)}</td>
+      <td><button class="tgbtn" data-d="${esc(x.def)}" aria-expanded="${open}">${f0 ? `${esc(lastName(f0.r.name))} ${f0.score}${x.fits.length > 1 ? ` <span class="meta">+${x.fits.length - 1}</span>` : ""}` : "None"} <span class="caret">${open ? "&#9652;" : "&#9662;"}</span></button></td></tr>
+      ${open ? `<tr class="tgdet"><td colspan="8">${fitTable(x)}</td></tr>` : ""}`;
   }).join("");
-  $("#view").innerHTML = `<p class="note"><b>Extra C&amp;S makes</b> = how many more catch-and-shoot threes this defense should give up tonight than an average defense would, against the players it's actually facing: each opposing player's chance of playing × the extra corner and above-the-break C&amp;S attempts this defense allows (the same factors as Zone Defense) × his C&amp;S make rate. Injuries, your Out / Plays calls and your minutes change it right away. <b>Target</b> = +${TG_CUT.toFixed(2)} or more, <b>Avoid</b> = −${TG_CUT.toFixed(2)} or less (about the top and bottom quarter of every defense-night this season). Checked on every graded night from Nov 16 to Dec 14: Target defenses gave up 0.9 more C&amp;S makes than an average defense would have against the same players, Avoid defenses 0.6 fewer.</p>
+  $("#view").innerHTML = `<p class="note"><b>Extra C&amp;S makes</b> = how many more catch-and-shoot threes this defense should give up tonight than an average defense would, against the players it's actually facing (each one's chance of playing × the extra corner and above-the-break C&amp;S attempts this defense allows × his C&amp;S make rate). <b>Target</b> = +${TG_CUT.toFixed(2)} or more, <b>Avoid</b> = −${TG_CUT.toFixed(2)} or less. From Nov 16 to Dec 14, Target defenses gave up 0.9 more C&amp;S makes than an average defense would have against the same players, Avoid defenses 0.6 fewer. Tap <b>Fits</b> for the opposing shooters ranked by fit score.</p>
     <div class="card scroll"><table class="sortable nowrap t3t" id="tgt">${head}${body}</table></div>
-    <p class="meta"><b>Corner / Above break</b> = the defense's factor: ×1.10 means opponents take 10% more of those C&amp;S threes than they normally would. <b>L10 vs season</b> = C&amp;S 3PA allowed per game over its last 10 minus its season average. <b>Game 3PA</b> = threes its opponent is projected to take tonight minus what this defense allows on average (from Team 3PA). <b>Who fits</b> = the opposing shooters expected to take the most C&amp;S threes in the zone this defense gives up most (number = expected attempts there tonight). 3P% allowed is left out on purpose: when the board was built, a defense effect on makes was mostly luck and made projections worse. The last three columns are context only and don't change the score.</p>`;
+    <p class="meta"><b>Fit score (0–100)</b> = ${Math.round(TG_W.vol * 100)}% volume: the extra C&amp;S attempts tonight in the defense's problem zone(s), scaled to the best fit on tonight's slate. A problem zone is a factor of ×${f2(TG_ZONE)} or more, and each counts by how far it sits above ×1.00, so a shooter with volume in two problem zones gets credit for both. His rate is ${Math.round((1 - TG_RECENT) * 100)}% season and ${Math.round(TG_RECENT * 100)}% last 10 games, then moved toward his rate in games where tonight's missing regulars also sat (pulled toward normal until there are about ${TG_SPLIT_K} such games), times tonight's projected minutes and chance of playing. + ${Math.round(TG_W.steady * 100)}% steadiness: share of his last 10 games with 1+ corner / 2+ above-break C&amp;S attempts. + ${Math.round(TG_W.min * 100)}% minutes steadiness, from the same game-to-game spread as the Minutes tab (Locked scores full, Volatile near zero). Volatile or Shaky minutes get a ⚠ but stay on the list. Recent form gets only ${Math.round(TG_RECENT * 100)}% because in a test on this season's games a heavier recent weight predicted zone attempts worse than the season rate. Splits by who's out are kept small for the same reason: they helped, but only a little.</p>
+    <p class="meta"><b>Corner / Above break</b> = the defense's factor: ×1.10 means opponents take 10% more of those C&amp;S threes than they normally would. <b>L10 vs season</b> = C&amp;S 3PA allowed per game over its last 10 minus its season average. <b>Game 3PA</b> = threes its opponent is projected to take tonight minus what this defense allows on average (from Team 3PA). 3P% allowed is left out on purpose: a defense effect on makes was mostly luck and made projections worse. Injuries, your Out / Plays calls and your minutes update everything right away.</p>`;
   $("#view").querySelectorAll("#tgt th[data-k]").forEach((th) => th.onclick = () => {
     const c = th.dataset.k, cur = S.tgs;
     S.tgs = [c, cur[0] === c ? -cur[1] : (c === "def" ? 1 : -1)]; targetsView();
   });
+  $("#view").querySelectorAll(".tgbtn").forEach((b) => b.onclick = () => { const d = b.dataset.d; S.tgOpen.has(d) ? S.tgOpen.delete(d) : S.tgOpen.add(d); targetsView(); });
 }
 
 /* ---------- Team 3PA: threes each team takes and each defense gives up tonight ---------- */
@@ -2621,7 +2754,7 @@ const HOME = [
     ["okcbos", "OKC/BOS", "Every opposing player's C&S threes against the Thunder and Celtics, graded by how reliable a shooter he is."],
     ["pullups", "Pull-Ups", "Which defenses give up pull-up threes, and tonight's pull-up shooters ranked by expected attempts and makes."],
     ["similar", "Similar Teams", "Groups defenses that give up the same kinds of threes, and shows how players have done against tonight's opponent's look-alikes."],
-    ["targets", "Targets", "Tonight's defenses ranked by the extra catch-and-shoot threes they should give up to the team they're facing, tagged Target, Neutral or Avoid, with the shooters who fit.", true],
+    ["targets", "Targets", "Tonight's defenses ranked by the extra catch-and-shoot threes they should give up, tagged Target, Neutral or Avoid, with the opposing shooters who fit their problem zones ranked by fit score.", true],
     ["team3pa", "Team 3PA", "How many threes each team should take and each defense give up tonight, with every game and team colored against the season's projections.", true],
     ["blowouts", "Blowouts", "How minutes, usage and shots change in blowouts compared with close games.", true],
   ]},
