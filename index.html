@@ -379,6 +379,7 @@ body.txside .bar i{background:var(--blue)}
     <div class="more" id="more">
       <button class="more-btn" id="moreBtn" aria-haspopup="true" aria-expanded="false">Other Tabs <span class="caret">&#9662;</span></button>
       <div class="more-menu" role="menu">
+        <button role="tab" data-tab="targets" aria-selected="false">Targets</button>
         <button role="tab" data-tab="team3pa" aria-selected="false">Team 3PA</button>
         <button role="tab" data-tab="blowouts" aria-selected="false">Blowouts</button>
         <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
@@ -2234,17 +2235,9 @@ function simBind() {
   });
 }
 
-/* ---------- Team 3PA: threes each team takes and each defense gives up tonight ---------- */
-async function team3paView() {
-  if (S.t3 == null) { try { S.t3 = await getJSON("data/team3pa.json"); } catch (e) { S.t3 = false; } }
-  if (S.tab !== "team3pa") return;
-  const J = S.t3;
-  S.t3v = S.t3v || "games";
-  $("#viewctl").innerHTML = `<span class="seg" id="t3v">${[["games", "Games"], ["teams", "Teams"], ["defs", "Defenses"]].map(([k, l]) => `<button data-v="${k}" aria-pressed="${S.t3v === k}">${l}</button>`).join("")}</span>`;
-  $("#t3v").querySelectorAll("button").forEach((b) => b.onclick = () => { S.t3v = b.dataset.v; team3paView(); });
-  if (!J || !J.T[S.date]) { $("#view").innerHTML = `<div class="list"><div class="empty">No team projections for this night yet.</div></div>`; return; }
-  const T = J.T[S.date], W = J.w, N = J.norm, H = J.hist;
-  // live player sums: chance he plays x his projected threes, after calls and your minutes
+/* live team 3PA: chance each player plays x his projected threes (after calls and your minutes),
+   blended with the team-level number. Shared by Team 3PA and Targets. */
+function t3Teams(T, W) {
   const ps = {};
   for (const r of rowsNow()) {
     const t = ps[r.team] || (ps[r.team] = { a: 0, cs: 0, m: 0 }), p = r.p_play || 0;
@@ -2256,6 +2249,73 @@ async function team3paView() {
     const a = W * x.a + (1 - W) * T[t];
     team[t] = { a, m: a * x.m / x.a, cs: a * x.cs / x.a, share: x.cs / x.a, ps: x.a, tl: T[t] };
   }
+  return team;
+}
+
+/* ---------- Targets: tonight's defenses to attack for catch-and-shoot threes ---------- */
+const TG_CUT = 0.40;   // Target / Avoid: about the top and bottom quarter of every defense-night since Nov 16
+const tgFac = (f) => f == null ? "–" : `<span class="pill ${f >= 1.06 ? "hot" : f <= 0.94 ? "cold" : ""}">×${f2(f)}</span>`;
+const sgn2 = (x) => x == null || isNaN(x) ? "–" : (x > 0.005 ? "+" : x < -0.005 ? "−" : "±") + Math.abs(x).toFixed(2);
+const lastName = (n) => { const p = String(n || "").split(" "); return p.length > 1 ? p.slice(1).join(" ") : n; };
+async function targetsView() {
+  if (S.t3 == null) { try { S.t3 = await getJSON("data/team3pa.json"); } catch (e) { S.t3 = false; } }
+  if (S.tab !== "targets") return;
+  $("#viewctl").innerHTML = "";
+  const D = Object.fromEntries((S.b.defense || []).map((d) => [d.team, d]));
+  const T3 = S.t3 && S.t3.T && S.t3.T[S.date] ? t3Teams(S.t3.T[S.date], S.t3.w) : null, N = S.t3 ? S.t3.norm : null;
+  const tips = {}; for (const g of S.b.games) { tips[g.away] = tips[g.home] = tipLocal(g); }
+  const by = {};
+  for (const r of rowsNow()) {
+    const x = by[r.opp] || (by[r.opp] = { def: r.opp, off: r.team, gc: 0, ga: 0, pl: [] }), p = r.p_play || 0;
+    x.gc += p * (r.c3a - r.c3a0) * r.cs_pct; x.ga += p * (r.atba - r.atba0) * r.cs_pct;
+    if (p > 0) x.pl.push(r);
+  }
+  const rows = Object.values(by).filter((x) => D[x.def]).map((x) => {
+    const d = D[x.def], g = x.gc + x.ga, zone = d.cdef - 1 >= d.adef - 1 ? "c" : "a";
+    const fits = x.pl.map((r) => ({ r, v: (r.p_play || 0) * (zone === "c" ? r.c3a : r.atba) })).sort((a, b) => b.v - a.v).slice(0, 3);
+    const tr = d.l10_cs_3pa != null && d.cs_pg ? d.l10_cs_3pa - d.cs_pg : null;
+    const vol = T3 && T3[x.off] && N && N[x.def] ? T3[x.off].a - N[x.def].d : null;
+    return { ...x, d, g, zone, fits, tr, vol, cdef: d.cdef, adef: d.adef, tier: g >= TG_CUT ? 2 : g <= -TG_CUT ? 0 : 1 };
+  });
+  if (!rows.length) { $("#view").innerHTML = `<div class="list"><div class="empty">No games on this night's board.</div></div>`; return; }
+  S.tgs = S.tgs || ["g", -1];
+  const [k, dir] = S.tgs;
+  rows.sort((a, b) => k === "def" ? dir * a.def.localeCompare(b.def) : dir * ((a[k] ?? -1e9) - (b[k] ?? -1e9)));
+  const cols = [["def", "Defense"], ["tier", "Tier"], ["g", "Extra C&amp;S makes"], ["cdef", "Corner"], ["adef", "Above break"], ["tr", "C&amp;S 3PA allowed, L10 vs season"], ["vol", "Game 3PA vs its normal"], [null, "Who fits"]];
+  const TIER = [["Avoid", "cold"], ["Neutral", ""], ["Target", "hot"]];
+  const head = `<tr>${cols.map(([c, l]) => c ? `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>` : `<th>${l}</th>`).join("")}</tr>`;
+  const body = rows.map((x) => {
+    const [bc] = tcol(x.def), [tl, tc] = TIER[x.tier];
+    const fit = x.fits.map((f) => `${esc(lastName(f.r.name))} <span class="meta">${f1(f.v)}</span>`).join(" · ");
+    return `<tr class="tt" style="--tc:${bc}">
+      <td><b>${esc(x.def)}</b> <span class="meta">vs ${esc(x.off)}${tips[x.def] ? " · " + esc(tips[x.def]) : ""}</span></td>
+      <td><span class="pill ${tc}" style="${tc ? "" : "background:var(--wash)"}">${tl}</span></td>
+      <td class="num t3h"><b>${sgn2(x.g)}</b><small>corner ${sgn2(x.gc)} · above ${sgn2(x.ga)}</small></td>
+      <td class="num">${tgFac(x.cdef)}</td><td class="num">${tgFac(x.adef)}</td>
+      <td class="num t3h ${x.tr > 1.5 ? "up" : x.tr < -1.5 ? "dn" : ""}">${x.tr == null ? "–" : (x.tr > 0 ? "+" : x.tr < 0 ? "−" : "±") + Math.abs(x.tr).toFixed(1)}<small>${f1(x.d.l10_cs_3pa)} vs ${f1(x.d.cs_pg)}</small></td>
+      <td class="num ${x.vol > 1.5 ? "up" : x.vol < -1.5 ? "dn" : ""}">${x.vol == null ? "–" : (x.vol > 0 ? "+" : x.vol < 0 ? "−" : "±") + Math.abs(x.vol).toFixed(1)}</td>
+      <td><span class="meta">${x.zone === "c" ? "Corner" : "Above break"}:</span> ${fit || "–"}</td></tr>`;
+  }).join("");
+  $("#view").innerHTML = `<p class="note"><b>Extra C&amp;S makes</b> = how many more catch-and-shoot threes this defense should give up tonight than an average defense would, against the players it's actually facing: each opposing player's chance of playing × the extra corner and above-the-break C&amp;S attempts this defense allows (the same factors as Zone Defense) × his C&amp;S make rate. Injuries, your Out / Plays calls and your minutes change it right away. <b>Target</b> = +${TG_CUT.toFixed(2)} or more, <b>Avoid</b> = −${TG_CUT.toFixed(2)} or less (about the top and bottom quarter of every defense-night this season). Checked on every graded night from Nov 16 to Dec 14: Target defenses gave up 0.9 more C&amp;S makes than an average defense would have against the same players, Avoid defenses 0.6 fewer.</p>
+    <div class="card scroll"><table class="sortable nowrap t3t" id="tgt">${head}${body}</table></div>
+    <p class="meta"><b>Corner / Above break</b> = the defense's factor: ×1.10 means opponents take 10% more of those C&amp;S threes than they normally would. <b>L10 vs season</b> = C&amp;S 3PA allowed per game over its last 10 minus its season average. <b>Game 3PA</b> = threes its opponent is projected to take tonight minus what this defense allows on average (from Team 3PA). <b>Who fits</b> = the opposing shooters expected to take the most C&amp;S threes in the zone this defense gives up most (number = expected attempts there tonight). 3P% allowed is left out on purpose: when the board was built, a defense effect on makes was mostly luck and made projections worse. The last three columns are context only and don't change the score.</p>`;
+  $("#view").querySelectorAll("#tgt th[data-k]").forEach((th) => th.onclick = () => {
+    const c = th.dataset.k, cur = S.tgs;
+    S.tgs = [c, cur[0] === c ? -cur[1] : (c === "def" ? 1 : -1)]; targetsView();
+  });
+}
+
+/* ---------- Team 3PA: threes each team takes and each defense gives up tonight ---------- */
+async function team3paView() {
+  if (S.t3 == null) { try { S.t3 = await getJSON("data/team3pa.json"); } catch (e) { S.t3 = false; } }
+  if (S.tab !== "team3pa") return;
+  const J = S.t3;
+  S.t3v = S.t3v || "games";
+  $("#viewctl").innerHTML = `<span class="seg" id="t3v">${[["games", "Games"], ["teams", "Teams"], ["defs", "Defenses"]].map(([k, l]) => `<button data-v="${k}" aria-pressed="${S.t3v === k}">${l}</button>`).join("")}</span>`;
+  $("#t3v").querySelectorAll("button").forEach((b) => b.onclick = () => { S.t3v = b.dataset.v; team3paView(); });
+  if (!J || !J.T[S.date]) { $("#view").innerHTML = `<div class="list"><div class="empty">No team projections for this night yet.</div></div>`; return; }
+  const T = J.T[S.date], W = J.w, N = J.norm, H = J.hist;
+  const team = t3Teams(T, W);
   const pctOf = (arr, v) => { if (!arr || !arr.length || v == null) return null; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; arr[mid] < v ? lo = mid + 1 : hi = mid; } return lo / arr.length; };
   const heat = (arr, v, txt, strong) => {
     const p = pctOf(arr, v); if (p == null) return `<td class="num">${txt}</td>`;
@@ -2561,6 +2621,7 @@ const HOME = [
     ["okcbos", "OKC/BOS", "Every opposing player's C&S threes against the Thunder and Celtics, graded by how reliable a shooter he is."],
     ["pullups", "Pull-Ups", "Which defenses give up pull-up threes, and tonight's pull-up shooters ranked by expected attempts and makes."],
     ["similar", "Similar Teams", "Groups defenses that give up the same kinds of threes, and shows how players have done against tonight's opponent's look-alikes."],
+    ["targets", "Targets", "Tonight's defenses ranked by the extra catch-and-shoot threes they should give up to the team they're facing, tagged Target, Neutral or Avoid, with the shooters who fit.", true],
     ["team3pa", "Team 3PA", "How many threes each team should take and each defense give up tonight, with every game and team colored against the season's projections.", true],
     ["blowouts", "Blowouts", "How minutes, usage and shots change in blowouts compared with close games.", true],
   ]},
@@ -2605,7 +2666,7 @@ function render() {
   $("#more").classList.toggle("active", !!inMore);
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
   $("#mode").style.display = MODE_TABS.has(S.tab) ? "" : "none";   // only where C&S vs all threes changes something
-  (({ team3pa: team3paView, "t-board": txBoardView, "t-defense": txDefenseView, "t-shooters": txShootersView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
+  (({ targets: targetsView, team3pa: team3paView, "t-board": txBoardView, "t-defense": txDefenseView, "t-shooters": txShootersView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => goTab(b.dataset.tab));
 function closeMore() { $("#more").classList.remove("open"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
