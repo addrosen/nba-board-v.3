@@ -3023,24 +3023,27 @@ function overLadder(q, alt, main) {
   bk.forEach((i) => { const seen = new Set(); ((alt && alt[i]) || []).forEach(([l, a]) => { seen.add(l); put(l, a); }); const m = q && q[i]; if (m && m[1] != null && !seen.has(m[0])) put(m[0], m[1]); });
   sum.forEach(([t, n], l) => at.set(l, prob(toAmer(t / n)))); return at;
 }
+const LNM = { all: ["All matchups", 1, 30], b5: ["Best 5 matchups", 1, 5], b10: ["Best 10 matchups", 1, 10], mid: ["Middle 10 (11–20)", 11, 20], t10: ["Toughest 10 (21–30)", 21, 30] };
 const lnOddsNow = () => (S.lnOdSign === "-" ? -1 : 1) * S.lnOd;
 function lnOddsRows(min, main) {
   const cut = prob(min) + 1e-9, plus = (l) => Math.floor(l) + 1;
   return S.odds.players.map((p) => {
     const al = main ? {} : (S.alts[p.team] || {})[p.pid] || {}, gs = [];
     p.log.forEach(([d, o, h, , m, , q]) => { const ls = [...overLadder(q, al[d], main)].filter(([, c]) => c <= cut).sort((a, b) => a[0] - b[0]); if (ls.length) gs.push({ d, o, h, m, ls, hit: ls.filter(([l]) => m > l) }); });
+    const [, lo, hi] = LNM[S.lnOdM], every = gs.slice(); gs.forEach((g) => { const k = (S.odds.opp && S.odds.opp[g.o] || [0])[0]; g.in = S.lnOdM === "all" || (k >= lo && k <= hi); });
+    const rest = gs.filter((g) => !g.in), rh = rest.filter((g) => g.hit.length).length; gs.splice(0, gs.length, ...gs.filter((g) => g.in));
     const won = gs.filter((g) => g.hit.length), cnt = new Map(); won.forEach((g) => { const k = plus(g.hit[0][0]); cnt.set(k, (cnt.get(k) || 0) + 1); });
     const top = Math.max(0, ...cnt.values()), us = [...cnt].filter(([, n]) => n === top).map(([k]) => k).sort((a, b) => a - b);
-    return { pid: p.pid, name: p.name, team: p.team, gs, n: gs.length, hits: won.length, rate: gs.length ? won.length / gs.length : null, us, top, usual: us.length ? avgOf(us) : null };
+    return { pid: p.pid, name: p.name, team: p.team, gs: every, rn: rest.length, rh, rrate: rest.length ? rh / rest.length : null, n: gs.length, hits: won.length, rate: gs.length ? won.length / gs.length : null, us, top, usual: us.length ? avgOf(us) : null };
   }).filter((r) => r.n);
 }
 async function lnOdds() {
   if (S.lnOd == null) { let v = null; try { v = Number(localStorage.getItem("nba3-line-odds")); } catch (e) {} v = v && Math.abs(v) >= 100 ? v : 150; S.lnOd = Math.abs(v); S.lnOdSign = v < 0 ? "-" : "+"; }
-  S.lnOdMain = !!S.lnOdMain; S.lnOdMin = S.lnOdMin || 10; S.lnOx = S.lnOx || new Set(); S.alts = S.alts || {};
+  S.lnOdMain = !!S.lnOdMain; S.lnOdM = S.lnOdM || "all"; S.lnOdMin = S.lnOdMin || 10; S.lnOx = S.lnOx || new Set(); S.alts = S.alts || {};
   const O = S.odds, teams = Object.keys(O.teams).sort(); if (S.lnTeam !== "all" && !teams.includes(S.lnTeam)) S.lnTeam = "all";
   $("#view").innerHTML = `<div class="card lnod"><label for="lnodv"><b>Over odds of</b></label><span class="lnodin"><button class="btn" id="lnods" aria-label="Switch between plus and minus odds">${S.lnOdSign === "-" ? "−" : "+"}</button><input id="lnodv" type="text" inputmode="numeric" value="${S.lnOd}" aria-label="Odds"></span><b>or higher</b>
       <span class="lnodq">${[100, 150, 200, 300, 500].map((v) => `<button class="chip" data-od="${v}">+${v}</button>`).join("")}</span></div>
-    <div class="lnbar"><span class="seg" role="group" aria-label="Which lines"><button data-odm="0" aria-pressed="${!S.lnOdMain}">Any line</button><button data-odm="1" aria-pressed="${S.lnOdMain}">Main line only</button></span>${lnTeamSel(teams)}<select id="lnodmin" aria-label="Minimum games">${[1, 5, 10, 15, 20].map((v) => `<option value="${v}"${v === S.lnOdMin ? " selected" : ""}>${v}+ games</option>`).join("")}</select><span class="meta" id="lnodn"></span></div><div id="lnodr"><p class="meta">Loading alt lines…</p></div>`;
+    <div class="lnbar"><span class="seg" role="group" aria-label="Which lines"><button data-odm="0" aria-pressed="${!S.lnOdMain}">Any line</button><button data-odm="1" aria-pressed="${S.lnOdMain}">Main line only</button></span><select id="lnodm" aria-label="Matchups">${Object.entries(LNM).map(([k, [l]]) => `<option value="${k}"${k === S.lnOdM ? " selected" : ""}>${l}</option>`).join("")}</select>${lnTeamSel(teams)}<select id="lnodmin" aria-label="Minimum games">${[1, 3, 5, 8, 10, 15, 20].map((v) => `<option value="${v}"${v === S.lnOdMin ? " selected" : ""}>${v}+ games</option>`).join("")}</select><span class="meta" id="lnodn"></span></div><div id="lnodr"><p class="meta">Loading alt lines…</p></div>`;
   const keep = () => { try { localStorage.setItem("nba3-line-odds", lnOddsNow()); } catch (e) {} };
   const show = () => {
     if (S.tab !== "lines" || S.lnV !== "odds" || !$("#lnodr")) return;
@@ -3049,10 +3052,10 @@ async function lnOdds() {
     const rows = lnOddsRows(min, S.lnOdMain).filter((r) => (S.lnTeam === "all" || r.team === S.lnTeam) && r.n >= S.lnOdMin), a = rows.reduce((t, r) => [t[0] + r.hits, t[1] + r.n], [0, 0]);
     $("#lnodn").textContent = `${rows.length} players${a[1] ? ` · ${pct(a[0] / a[1])} hit overall` : ""}`;
     rows.forEach((r) => r.attr = ` data-lno="${r.pid}"`);
-    box.innerHTML = (rows.length ? lnSorted("lnodt", [["name", "Player", (r) => `<b>${esc(r.name)}</b> <span class="meta">${S.lnOx.has(r.pid) ? "▾" : "▸"}</span><small class="mut phteam">${esc(r.team)}</small>`, 1], ["team", "Team", (r) => esc(r.team), 1], ["n", "Games", (r) => r.n], ["hits", "Hit", (r) => `<b>${r.hits}</b>`], ["rate", "Hit rate", (r) => pct(r.rate)], ["usual", "Usually hit", (r) => r.us.length ? `<b>${r.us.length > 3 ? "Mixed" : r.us.map((k) => k + "+").join(" or ")}</b> <small class="mut">${r.us.length > 1 ? `${r.top} each` : `${r.top} of ${r.hits}`}</small>` : "–"]], rows, ["hits", -1], show, {
-      after: (r) => S.lnOx.has(r.pid) ? `<tr class="lnxrow"><td colspan="6">${lnOddsGames(r)}</td></tr>` : "" })
+    box.innerHTML = (rows.length ? lnSorted("lnodt", [["name", "Player", (r) => `<b>${esc(r.name)}</b> <span class="meta">${S.lnOx.has(r.pid) ? "▾" : "▸"}</span><small class="mut phteam">${esc(r.team)}</small>`, 1], ["team", "Team", (r) => esc(r.team), 1], ["n", "Games", (r) => r.n], ["hits", "Hit", (r) => `<b>${r.hits}</b>`], ["rate", "Hit rate", (r) => pct(r.rate)], ...(S.lnOdM === "all" ? [] : [["rrate", "Other matchups", (r) => r.rn ? `${pct(r.rrate)} <small class="mut">${r.rh} of ${r.rn}</small>` : "–"]]), ["usual", "Usually hit", (r) => r.us.length ? `<b>${r.us.length > 3 ? "Mixed" : r.us.map((k) => k + "+").join(" or ")}</b> <small class="mut">${r.us.length > 1 ? `${r.top} each` : `${r.top} of ${r.hits}`}</small>` : "–"]], rows, ["hits", -1], show, {
+      after: (r) => S.lnOx.has(r.pid) ? `<tr class="lnxrow"><td colspan="${S.lnOdM === "all" ? 6 : 7}">${lnOddsGames(r)}</td></tr>` : "" })
       : `<div class="list"><div class="empty">No players had enough games at those odds. Lower the odds or the minimum games.</div></div>`) +
-      `<p class="note" style="margin-top:12px"><b>Games</b> = games where he had ${S.lnOdMain ? "his main line" : "at least one over, main or alt,"} at ${amer(min)} or higher ${esc(lnBook() < 0 ? "(average odds across all books)" : "at " + bookName())}. <b>Hit</b> = games where he cleared one; each game counts once. <b>Usually hit</b> = the easiest number at those odds that he cleared, most often. At exactly ${amer(min)} a bet has to hit ${pct(prob(min), 1)} to break even. Tap a player for the games. Through ${esc(sdate(O.through))}.</p>`;
+      `<p class="note" style="margin-top:12px"><b>Games</b> = games where he had ${S.lnOdMain ? "his main line" : "at least one over, main or alt,"} at ${amer(min)} or higher ${esc(lnBook() < 0 ? "(average odds across all books)" : "at " + bookName())}. <b>Hit</b> = games where he cleared one; each game counts once. ${S.lnOdM === "all" ? "" : `Only games against the <b>${esc(LNM[S.lnOdM][0].toLowerCase())}</b> count, by the season-to-date ranks in the circles; <b>Other matchups</b> is his hit rate in the rest. `}<b>Usually hit</b> = the easiest number at those odds that he cleared, most often. At exactly ${amer(min)} a bet has to hit ${pct(prob(min), 1)} to break even. Tap a player for the games. Through ${esc(sdate(O.through))}.</p>`;
     box.querySelectorAll("tr[data-lno]").forEach((tr) => { tr.style.cursor = "pointer"; tr.onclick = () => { const p = Number(tr.dataset.lno); S.lnOx.has(p) ? S.lnOx.delete(p) : S.lnOx.add(p); show(); }; });
   };
   const inp = $("#lnodv"); let wait;
@@ -3062,6 +3065,7 @@ async function lnOdds() {
   $("#view").querySelectorAll("[data-od]").forEach((b) => b.onclick = () => { S.lnOd = Number(b.dataset.od); S.lnOdSign = "+"; $("#lnods").textContent = "+"; inp.value = S.lnOd; keep(); show(); });
   $("#view").querySelectorAll("[data-odm]").forEach((b) => b.onclick = () => { S.lnOdMain = b.dataset.odm === "1"; lnOdds(); });
   $("#lnteam").onchange = (e) => { S.lnTeam = e.target.value; show(); };
+  $("#lnodm").onchange = (e) => { S.lnOdM = e.target.value; const cap = S.lnOdM === "b5" ? 3 : S.lnOdMain ? 3 : 5; if (S.lnOdM !== "all" && S.lnOdMin > cap) { S.lnOdMin = cap; $("#lnodmin").value = S.lnOdMin; } else if (S.lnOdM === "all" && S.lnOdMin < 10) { S.lnOdMin = 10; $("#lnodmin").value = 10; } if (S.lnOdM === "all" && S.lnS && S.lnS.lnodt && S.lnS.lnodt[0] === "rrate") S.lnS.lnodt = ["hits", -1]; show(); };
   $("#lnodmin").onchange = (e) => { S.lnOdMin = Number(e.target.value); show(); };
   const need = [...new Set(O.players.map((p) => p.team))].filter((t) => !S.alts[t]);
   if (need.length && !S.lnOdMain) { try { await Promise.all(need.map(async (t) => { S.alts[t] = await getJSON(`data/alts/${t}.json`); })); } catch (e) { if ($("#lnodr")) $("#lnodr").innerHTML = `<div class="list"><div class="empty">Alt lines couldn't be loaded. Open this view again to retry.</div></div>`; return; } }
@@ -3069,7 +3073,7 @@ async function lnOdds() {
 }
 function lnOddsGames(r) {
   return `<div class="scroll"><table class="nowrap lntable lnodg"><tr><th>Game</th><th>Made</th><th>Easiest line</th><th>Longest hit</th></tr>${r.gs.slice().reverse().map((g) => { const f = ([l, c]) => `<b>${Math.floor(l) + 1}+</b> ${amer(toAmer(c))}`, L = g.hit[g.hit.length - 1];
-    return `<tr><td>${esc(sdate(g.d))} ${g.h ? "vs" : "@"} ${oppTag(g.o)}</td><td class="num"><b>${g.m}</b></td><td class="num">${f(g.ls[0])}</td><td class="num ${L ? "up" : "mut"}">${L ? f(L) : "–"}</td></tr>`; }).join("")}</table></div><p class="meta" style="margin:4px 0 0">Easiest line = the lowest number at your odds or higher that night. <a href="#lines" data-lnp="${r.pid}">His full page</a></p>`;
+    return `<tr${g.in ? "" : ' class="nq"'}><td>${esc(sdate(g.d))} ${g.h ? "vs" : "@"} ${oppTag(g.o)}</td><td class="num"><b>${g.m}</b></td><td class="num">${f(g.ls[0])}</td><td class="num ${L ? "up" : "mut"}">${L ? f(L) : "–"}</td></tr>`; }).join("")}</table></div><p class="meta" style="margin:4px 0 0">Easiest line = the lowest number at your odds or higher that night.${S.lnOdM === "all" ? "" : " Greyed games are other matchups and aren't counted."} <a href="#lines" data-lnp="${r.pid}">His full page</a></p>`;
 }
 
 const O3 = (gs, split) => { const k = (g) => (S.odds.opp && S.odds.opp[g.o] || [0])[0]; return S.odds.opp ? split("By matchup", [["1–10 (best)", gs.filter((g) => k(g) >= 1 && k(g) <= 10)], ["11–20", gs.filter((g) => k(g) > 10 && k(g) <= 20)], ["21–30 (tough)", gs.filter((g) => k(g) > 20)]]) : ""; };
