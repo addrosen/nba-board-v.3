@@ -374,6 +374,11 @@ tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
 .tgflag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin:0 4px 4px 0}
 .tgflag.warn{background:var(--warn);color:var(--warn-ink)} .tgflag.mild{background:var(--wash);color:var(--warn-ink)}
 @media (max-width:600px){.tgcards{grid-template-columns:1fr}.tgc-num,.tgc-why{margin-left:0}}
+.lnblock{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
+.lnhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px} .lnhead h2,.lnhead h3{margin:0}
+.lntable{width:auto;min-width:min(100%,560px)} .lnby{width:auto;margin:0 0 16px} .lntable td,.lntable th,.lnby td,.lnby th{padding:4px 12px 4px 6px}
+.lnsum{margin:0 0 12px} .lnblock a{color:var(--blue)}
+@media (max-width:720px){.lntable{min-width:0;width:100%;font-size:13.5px} .lntable td,.lntable th{padding:4px 3px} .lntable tr>:nth-child(6){display:none}}
 </style>
 </head>
 <body>
@@ -402,6 +407,7 @@ tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
       <div class="more-menu" role="menu">
         <button role="tab" data-tab="targets" aria-selected="false">Targets</button>
         <button role="tab" data-tab="team3pa" aria-selected="false">Team 3PA</button>
+        <button role="tab" data-tab="lines" aria-selected="false">Line History</button>
         <button role="tab" data-tab="blowouts" aria-selected="false">Blowouts</button>
         <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
         <button role="tab" data-tab="rest" aria-selected="false">Rest</button>
@@ -677,7 +683,7 @@ function detailBody(r) {
       <tr><td>All threes</td>${r.p_3.map((p) => `<td class="num">${pct(p)}</td>`).join("")}</tr></table>
       ${r.p_play < 0.97 ? `<p style="margin-top:6px">Chance he plays: ${pct(r.p_play)} (chances above assume he does).</p>` : ""}
     </div>
-    ${formBlock(r)}${passerBlock(r)}</div>`;
+    ${formBlock(r)}${passerBlock(r)}</div>${lineBlock(r)}`;
 }
 const nameOf = (pid) => { const r = S.b.rows.find((x) => x.pid === pid); return r ? r.name : String(pid); };
 function rankOf(key, team) {
@@ -2762,6 +2768,79 @@ async function txShootersView() {
   $("#view").querySelectorAll("tr[data-txs]").forEach((tr) => tr.onclick = () => { const p = Number(tr.dataset.txs); S.txSopen.has(p) ? S.txSopen.delete(p) : S.txSopen.add(p); txShootersView(); });
 }
 
+/* ---------- Line History: the 3PM line and odds in each previous game ---------- */
+const amer = (x) => x == null ? "–" : x > 0 ? "+" + x : "−" + Math.abs(x);
+function loadOdds(then) {
+  if (S.odds || S.oddsWait) return; S.oddsWait = true;
+  getJSON("data/odds.json").then((o) => { S.odds = o; o.by = new Map(o.players.map((p) => [p.pid, p])); }).catch(() => { S.odds = { bad: true }; }).finally(() => { S.oddsWait = false; then(); });
+}
+function lnBook() {
+  if (S.lnBook == null) { let b = null; try { b = localStorage.getItem("nba3-line-book"); } catch (e) {} const i = S.odds.books.indexOf(b); S.lnBook = S.odds.seen.includes(i) ? i : S.odds.seen[0] ?? 0; }
+  return S.lnBook;
+}
+const bookSel = () => `<select class="lnbook" aria-label="Sportsbook">${S.odds.seen.map((i) => `<option value="${i}"${i === lnBook() ? " selected" : ""}>${esc(S.odds.books[i])}</option>`).join("")}</select>`;
+function setBook(v) { S.lnBook = Number(v); try { localStorage.setItem("nba3-line-book", S.odds.books[S.lnBook]); } catch (e) {} }
+const lnGames = (p) => p.log.map(([d, o, h, mn, m, a, q]) => { const x = q ? q[lnBook()] : 0; return { d, o, h, mn, m, a, pt: x ? x[0] : null, ov: x ? x[1] : null, un: x ? x[2] : null }; });
+function lnRecord(gs) { const p = gs.filter((g) => g.pt != null); return { n: p.length, over: p.filter((g) => g.m > g.pt).length, under: p.filter((g) => g.m < g.pt).length, push: p.filter((g) => g.m === g.pt).length }; }
+const recTxt = (r) => `${r.over}–${r.under}${r.push ? "–" + r.push : ""}`;
+function lnTable(all, n) {
+  let prev = null; const mv = new Map();
+  all.forEach((g) => { if (g.pt == null) return; if (prev != null && g.pt !== prev) mv.set(g, g.pt > prev ? "▲" : "▼"); prev = g.pt; });
+  return `<div class="scroll"><table class="nowrap lntable"><tr><th>Game</th><th>Line</th><th>Over</th><th>Under</th><th>3PM-A</th><th>Min</th><th>Result</th></tr>
+    ${all.slice(-n).reverse().map((g) => { const res = g.pt == null ? "" : g.m > g.pt ? "over" : g.m < g.pt ? "under" : "push";
+      return `<tr><td>${esc(sdate(g.d))} ${g.h ? "vs" : "@"} ${esc(g.o)}</td><td class="num">${g.pt == null ? `<span class="mut">–</span>` : `${mv.has(g) ? `<small class="mut" title="${mv.get(g) === "▲" ? "Up" : "Down"} from his previous line">${mv.get(g)}</small> ` : ""}<b>${g.pt}</b>`}</td><td class="num">${amer(g.ov)}</td><td class="num">${amer(g.un)}</td>
+        <td class="num"><b>${g.m}</b>-${g.a}</td><td class="num">${g.mn}</td><td class="${res === "over" ? "up" : res === "under" ? "dn" : "mut"}">${res ? res[0].toUpperCase() + res.slice(1) : "–"}</td></tr>`; }).join("")}</table></div>`;
+}
+function lineBlock(r) {
+  if (!S.odds) { loadOdds(() => { if (S.tab === "board") renderList(); }); return `<div class="lnblock"><h3>Previous lines</h3><p class="meta">Loading…</p></div>`; }
+  const p = S.odds.by && S.odds.by.get(r.pid);
+  if (!p) return `<div class="lnblock"><h3>Previous lines</h3><p class="meta">No saved three-point lines for him yet.</p></div>`;
+  const all = lnGames(p).filter((g) => g.d < S.date), rec = lnRecord(all);
+  return `<div class="lnblock"><div class="lnhead"><h3>Previous lines: all threes</h3>${bookSel()}<span class="meta">${rec.n ? `Over ${recTxt(rec)} in ${rec.n} game${rec.n === 1 ? "" : "s"} with a saved line` : "No saved lines at this book"}</span></div>
+    ${lnTable(all, 10)}<p class="meta"><a href="#lines" data-lnp="${p.pid}">All his games</a> · lines from about 20 minutes before tip; – means no price saved.</p></div>`;
+}
+document.addEventListener("click", (e) => { const a = e.target.closest("a[data-lnp]"); if (!a) return; e.preventDefault(); S.lnPid = Number(a.dataset.lnp); goTab("lines"); window.scrollTo(0, 0); });
+document.addEventListener("change", (e) => { if (!e.target.matches(".lnblock .lnbook")) return; setBook(e.target.value); renderList(); });
+
+function linesView() {
+  $("#viewctl").innerHTML = "";
+  if (!S.odds) { $("#view").innerHTML = `<p class="meta">Loading line history…</p>`; loadOdds(() => { if (S.tab === "lines") linesView(); }); return; }
+  if (S.odds.bad) { $("#view").innerHTML = `<div class="list"><div class="empty">Line history couldn't be loaded. Reload the page to try again.</div></div>`; return; }
+  const O = S.odds;
+  $("#viewctl").innerHTML = `<input type="search" id="lnq" list="lnnames" placeholder="Find a player" aria-label="Find a player" autocomplete="off"><datalist id="lnnames">${O.players.map((p) => `<option value="${esc(p.name)}">${esc(p.team)}</option>`).join("")}</datalist> ${bookSel()}`;
+  const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const q = $("#lnq"); q.value = S.lnQ || "";
+  const pick = (pid) => { S.lnPid = pid; S.lnQ = ""; linesView(); window.scrollTo(0, 0); };
+  q.oninput = () => { S.lnQ = q.value; const hit = O.players.filter((p) => plain(p.name) === plain(q.value)); if (hit.length === 1) pick(hit[0].pid); else body(); };
+  q.onkeydown = (e) => { if (e.key !== "Enter" || !q.value.trim()) return; const hit = O.players.filter((p) => plain(p.name).includes(plain(q.value))); if (hit.length) pick(hit[0].pid); };
+  $("#viewctl .lnbook").onchange = (e) => { setBook(e.target.value); body(); };
+  const body = () => {
+    const p = !S.lnQ && S.lnPid ? O.by.get(S.lnPid) : null;
+    const note = `<p class="note">The three-point line and odds each player had, about 20 minutes before tip, next to what he made. Prices are saved for ${O.priced} of ${O.games} games through ${esc(sdate(O.through))}; a dash means none was saved at ${esc(O.books[lnBook()])}. Reference only: it doesn't feed the projections.</p>`;
+    if (p) {
+      const all = lnGames(p), rec = lnRecord(all), l10 = lnRecord(all.filter((g) => g.pt != null).slice(-10)), [bc] = tcol(p.team);
+      const pts = [...new Set(all.filter((g) => g.pt != null).map((g) => g.pt))].sort((a, b) => a - b);
+      const priced = all.filter((g) => g.pt != null), lo = pts[0], hi = pts[pts.length - 1];
+      $("#view").innerHTML = note + `<div class="card tt" style="--tc:${bc}"><div class="lnhead"><h2>${esc(p.name)} <span class="meta">${esc(p.team)} · ${esc(O.books[lnBook()])}</span></h2><button class="btn" id="lnback" style="margin-left:auto">All players</button></div>
+        ${rec.n ? `<p class="lnsum">Over <b>${recTxt(rec)}</b> (${pct(rec.over / rec.n)}) in ${rec.n} game${rec.n === 1 ? "" : "s"} with a line${rec.n > 10 ? `, <b>${recTxt(l10)}</b> in the last 10` : ""}. ${lo === hi ? `His line has been ${lo} every time.` : `His line has ranged from ${lo} to ${hi}; it was ${priced[priced.length - 1].pt} last time.`}</p>
+        ${pts.length > 1 ? `<table class="nowrap lnby"><tr><th>When the line was</th><th>Games</th><th>Over</th><th>3PM/g</th></tr>${pts.map((v) => { const g = priced.filter((x) => x.pt === v), k = lnRecord(g); return `<tr><td>${v}</td><td class="num">${k.n}</td><td class="num">${recTxt(k)}</td><td class="num">${f1(g.reduce((s, x) => s + x.m, 0) / g.length)}</td></tr>`; }).join("")}</table>` : ""}` : `<p class="lnsum">No lines saved for him at ${esc(O.books[lnBook()])}. Try another sportsbook.</p>`}
+        ${lnTable(all, 99)}</div>`;
+      $("#lnback").onclick = () => { S.lnPid = null; linesView(); };
+      return;
+    }
+    const t = plain(S.lnQ || ""), [k, dir] = S.lnSort = S.lnSort || ["n", -1];
+    const rows = O.players.filter((x) => !t || plain(x.name + " " + x.team).includes(t)).map((x) => { const gs = lnGames(x).filter((g) => g.pt != null), r = lnRecord(gs), z = gs[gs.length - 1];
+      return { x, name: x.name, team: x.team, n: r.n, over: r.over, rec: recTxt(r), rate: r.n ? r.over / r.n : null, z, last: z ? z.pt : null, first: gs.length ? gs[0].pt : null }; }).filter((r) => r.n || t);
+    rows.sort((a, b) => (["name", "team"].includes(k) ? dir * a[k].localeCompare(b[k]) : dir * ((a[k] ?? -1e9) - (b[k] ?? -1e9))) || a.name.localeCompare(b.name));
+    const cols = [["name", "Player"], ["team", "Team"], ["n", "Games with a line"], ["over", "Over record"], ["rate", "Over %"], ["first", "First line"], ["last", "Latest line"]];
+    $("#view").innerHTML = note + (rows.length ? `<div class="card scroll"><table class="sortable nowrap" id="lnall"><tr>${cols.map(([c, l]) => `<th data-k="${c}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}<th>Latest odds (o/u)</th></tr>
+      ${rows.map((r) => `<tr class="tt" style="--tc:${tcol(r.team)[0]};cursor:pointer" data-ln="${r.x.pid}"><td><b>${esc(r.name)}</b> <span class="meta">▸</span></td><td>${esc(r.team)}</td><td class="num">${r.n}</td><td class="num">${r.n ? r.rec : "–"}</td><td class="num">${pct(r.rate)}</td><td class="num">${r.first ?? "–"}</td><td class="num"><b>${r.last ?? "–"}</b></td><td class="num">${r.z ? `${amer(r.z.ov)} / ${amer(r.z.un)}` : "–"}</td></tr>`).join("")}</table></div>` : `<div class="list"><div class="empty">No players match.</div></div>`);
+    $("#view").querySelectorAll("#lnall th[data-k]").forEach((th) => th.onclick = () => { const c = th.dataset.k; S.lnSort = [c, S.lnSort[0] === c ? -S.lnSort[1] : (["name", "team"].includes(c) ? 1 : -1)]; body(); });
+    $("#view").querySelectorAll("tr[data-ln]").forEach((tr) => tr.onclick = () => pick(Number(tr.dataset.ln)));
+  };
+  body();
+}
+
 /* ---------- the switch ---------- */
 function setSide(tx) {
   document.body.classList.toggle("txside", tx);
@@ -2797,6 +2876,7 @@ const HOME = [
   { title: "Players & roles", sub: "Form, minutes, rest and how the model's done", cls: "c3", tabs: [
     ["trends", "3PT Trends", "Who's taking more or fewer threes lately, and who's shooting them better or worse."],
     ["minutes", "Minutes", "How steady each player's minutes are game to game, and how they change when teammates sit."],
+    ["lines", "Line History", "Any player's three-point line and odds in his previous games, with what he made and whether the over hit.", true],
     ["rest", "Rest", "Players who sit the second night of back-to-backs, with tonight's and upcoming rest spots flagged.", true],
     ["results", "Results", "How the model's projections have compared with actual makes on every graded night.", true],
   ]},
@@ -2835,7 +2915,7 @@ function render() {
   $("#more").classList.toggle("active", !!inMore);
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
   $("#mode").style.display = MODE_TABS.has(S.tab) ? "" : "none";   // only where C&S vs all threes changes something
-  (({ targets: targetsView, team3pa: team3paView, "t-board": txBoardView, "t-defense": txDefenseView, "t-shooters": txShootersView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
+  (({ lines: linesView, targets: targetsView, team3pa: team3paView, "t-board": txBoardView, "t-defense": txDefenseView, "t-shooters": txShootersView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => goTab(b.dataset.tab));
 function closeMore() { $("#more").classList.remove("open"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
