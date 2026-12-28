@@ -377,7 +377,8 @@ tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
 .lnblock{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
 .lnhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px} .lnhead h2,.lnhead h3{margin:0}
 .lntable{width:auto;min-width:min(100%,560px)} .lnby{width:auto;margin:0 0 16px} .lntable td,.lntable th,.lnby td,.lnby th{padding:4px 12px 4px 6px}
-.lnctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .phteam{display:none} .lnod{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center} .lnodin{display:inline-flex;gap:4px} #lnods{width:38px;padding:0;text-align:center;font-weight:700;font-size:17px} #lnodv{width:84px;border:1.5px solid var(--rule);background:var(--sheet);border-radius:var(--r);padding:6px 8px;font-weight:700;font-size:17px} .lnodq{display:inline-flex;gap:6px;flex-wrap:wrap}
+.lnctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center} #pgl tr[data-off]>td,#pgl tr[data-off]>td *{color:var(--faint)} #pgl tr[data-off] .opw{opacity:.6} #pgl tr[data-off]>td .opw *{color:var(--soft)} .pgx{border:1px solid var(--rule);background:none;border-radius:var(--r);padding:0 6px;font-size:11px;font-weight:600;color:var(--soft);cursor:pointer;margin-left:4px} .pgx:hover{border-color:var(--miss);color:var(--miss)} #pgo td:nth-child(2),#pgo th:nth-child(2){text-align:left} #pgo td:nth-child(3){text-align:right}
+.phteam{display:none} .lnod{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center} .lnodin{display:inline-flex;gap:4px} #lnods{width:38px;padding:0;text-align:center;font-weight:700;font-size:17px} #lnodv{width:84px;border:1.5px solid var(--rule);background:var(--sheet);border-radius:var(--r);padding:6px 8px;font-weight:700;font-size:17px} .lnodq{display:inline-flex;gap:6px;flex-wrap:wrap}
 .lnbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
 .lnwide a{color:inherit;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px} .lnwide td:nth-child(2){text-align:right}
 .lvl{display:inline-block;border-radius:var(--r);padding:0 7px;font-size:12px;font-weight:700;background:var(--chip);color:var(--soft)} .lvl.high{background:var(--warn);color:var(--warn-ink)} .lvl.low{background:var(--rest-wash);color:var(--rest)}
@@ -391,7 +392,7 @@ tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
 .altbox{padding:8px 0 10px 10px;border-left:3px solid var(--rule);margin-left:4px;white-space:normal} .alttable{width:auto;margin-top:4px} .alttable td,.alttable th{padding:3px 10px 3px 4px} .alttable .cur{color:var(--ink);text-decoration:underline} .alttable tr.hit{background:var(--net-wash)}
 .lnxrow>td{background:var(--hover);padding:8px 0 12px 14px;text-align:left} .altrow>td{text-align:left}
 .lnsplits{align-items:flex-start;display:flex;gap:8px 40px;flex-wrap:wrap} .lnsum{margin:0 0 12px} .lnblock a{color:var(--blue)}
-@media (max-width:720px){.lntable{min-width:0;width:100%;font-size:12.5px} .lntable td,.lntable th{padding:4px 2px} .opm{padding:0 3px} .opw{gap:2px} .lntable .opc{width:17px;height:17px;font-size:9.5px;border-width:1px} .phteam{display:block} #lnodt>tbody>tr:not(.lnxrow)>:nth-child(2){display:none} #lnodt{font-size:14px;white-space:normal} #lnodt>tbody>tr>td:last-child small{display:block} .lnctl .seg{display:flex;flex-wrap:wrap} .lnctl .seg button{padding-left:9px;padding-right:9px;font-size:14px} .lntable>tbody>tr:not(.altrow)>:nth-child(6),.lntable .lnwhy{display:none} .lnwide td,.lnwide th{padding:5px 5px} .altbox{box-sizing:border-box;margin-left:0;max-width:calc(100vw - 104px)} .lnxrow>td>*{max-width:calc(100vw - 48px)} .lnxrow>td{padding-left:2px;padding-right:2px} .lnxrow .lntable{font-size:12.5px} .lnxrow .lntable td,.lnxrow .lntable th{padding:4px 2px} .lntable .mut[title*="average line"]{display:block} .lnby td,.lnby th{padding:4px 3px} .lnby{font-size:13px} .lntable .meta.car{margin-left:-2px}}
+@media (max-width:720px){.lntable{min-width:0;width:100%;font-size:12.5px} .lntable td,.lntable th{padding:4px 2px} .opm{padding:0 3px} .opw{gap:2px} .lntable .opc{width:17px;height:17px;font-size:9.5px;border-width:1px} .phteam{display:block} #pgl>tbody>tr:not(.lnxrow)>:nth-child(2),#pgo>tbody>tr:not(.lnxrow)>:nth-child(3){display:none} #pgl,#pgo{font-size:14px} .pgx{margin-left:0} #lnodt>tbody>tr:not(.lnxrow)>:nth-child(2){display:none} #lnodt{font-size:14px;white-space:normal} #lnodt>tbody>tr>td:last-child small{display:block} .lnctl .seg{display:flex;flex-wrap:wrap} .lnctl .seg button{padding-left:9px;padding-right:9px;font-size:14px} .lntable>tbody>tr:not(.altrow)>:nth-child(6),.lntable .lnwhy{display:none} .lnwide td,.lnwide th{padding:5px 5px} .altbox{box-sizing:border-box;margin-left:0;max-width:calc(100vw - 104px)} .lnxrow>td>*{max-width:calc(100vw - 48px)} .lnxrow>td{padding-left:2px;padding-right:2px} .lnxrow .lntable{font-size:12.5px} .lnxrow .lntable td,.lnxrow .lntable th{padding:4px 2px} .lntable .mut[title*="average line"]{display:block} .lnby td,.lnby th{padding:4px 3px} .lnby{font-size:13px} .lntable .meta.car{margin-left:-2px}}
 </style>
 </head>
 <body>
@@ -420,6 +421,7 @@ tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
       <div class="more-menu" role="menu">
         <button role="tab" data-tab="targets" aria-selected="false">Targets</button>
         <button role="tab" data-tab="team3pa" aria-selected="false">Team 3PA</button>
+        <button role="tab" data-tab="pace36" aria-selected="false">3PA/36</button>
         <button role="tab" data-tab="lines" aria-selected="false">Line History</button>
         <button role="tab" data-tab="blowouts" aria-selected="false">Blowouts</button>
         <button role="tab" data-tab="injuries" aria-selected="false">Injuries</button>
@@ -3168,6 +3170,106 @@ function lnPlayer(p) {
   $("#lnback").onclick = () => lnGo({});
 }
 
+/* ---------- 3PA/36: who takes the most threes per 36 minutes (season, last 10, last 5), and with teammates out ---------- */
+// Same data as the Minutes tab (data/minutes.json): current players, games on their current team, before the night shown.
+const PG_K = 400;      // minutes of his season rate blended into the games that match the picks (tested Dec 27: best of 100-800; raw matching games were far worse)
+const PG_ROT = 10;     // teammates averaging fewer minutes than this don't affect the estimate
+const pgRate = (g) => { const m = g.reduce((s, x) => s + x.min, 0); return m ? 36 * g.reduce((s, x) => s + x.a, 0) / m : null; };
+const pgMin = (g) => g.reduce((s, x) => s + x.min, 0);
+function pgData() {      // {pid: {name, team, g: his games, sat, avg}} as of the night shown
+  if (S.pgD && S.pgD.at === S.date && S.pgD.src === S.mn) return S.pgD.by;
+  const by = {};
+  for (const [pid, e] of Object.entries(S.mn.players)) {
+    const G = S.mn.teams[e.team].games, ok = (i) => G[i][0] < S.date;
+    const g = e.rows.filter(([i, m]) => ok(i) && m > 0).map(([i, m, a, k]) => ({ i, d: G[i][0], o: G[i][1], h: G[i][2], min: m, a: a || 0, m: k || 0 }));
+    if (g.length) by[pid] = { pid, name: e.name, team: e.team, g, played: new Set(g.map((x) => x.i)), sat: e.sat.filter(ok), avg: pgMin(g) / g.length };
+  }
+  S.pgD = { at: S.date, src: S.mn, by }; return by;
+}
+function pgReport() {    // who's out that night: the official report plus calls made on the page
+  const out = {}, calls = liveCalls();
+  for (const t of Object.values(S.b.teams)) for (const p of t.players) if (p.status === "out" || p.p <= 0.03) out[p.pid] = "out";
+  for (const [pid, c] of Object.entries(calls)) if (c.live) { if (c.call === "out") out[pid] = "out"; else delete out[pid]; }
+  return out;
+}
+const pgStatus = (pid) => { for (const t of Object.values(S.b.teams)) { const p = t.players.find((x) => String(x.pid) === String(pid)); if (p) return p.status || ""; } return ""; };
+const pgOpp = () => Object.fromEntries(S.b.games.flatMap((g) => [[g.away, [g.home, 0]], [g.home, [g.away, 1]]]));
+function pgPicks(D, team, not) { return Object.entries(S.pgF).filter(([p]) => p !== String(not) && D[p] && D[p].team === team && D[p].avg >= PG_ROT).map(([p, st]) => ({ e: D[p], st })); }
+const pgFits = (i, picks) => picks.every((x) => x.e.played.has(i) === (x.st === "in"));
+// his rate with the picks applied: the games matching every pick, blended with his season. If none match, the closest ones
+// (fewest minutes of picked teammates on the wrong side); tested Dec 27, that beat the season rate and adding up each teammate's effect
+function pgWith(e, picks) {
+  const s = pgRate(e.g); if (!picks.length) return { est: s, s, g: null };
+  const off = (x) => picks.reduce((t, y) => t + (y.e.played.has(x.i) === (y.st === "in") ? 0 : y.e.avg), 0), least = Math.min(...e.g.map(off));
+  const g = e.g.filter((x) => off(x) <= least + 1e-9), M = pgMin(g);
+  return { est: (M * pgRate(g) + PG_K * s) / (M + PG_K), s, g, exact: least < 1e-9 };
+}
+const pgWhy = (i, picks) => picks.filter((x) => x.e.played.has(i) !== (x.st === "in")).map((x) => `${x.e.name.replace(/^\S+ /, "")} ${x.st === "in" ? "out" : "played"}`).join(", ");
+function pgLog(e, picks) {
+  const w = picks.length ? pgWith(e, picks) : null, used = w ? new Set(w.g.map((x) => x.i)) : null;
+  return `<div class="scroll"><table class="nowrap lntable pglog"><tr><th>Game</th><th>Min</th><th>3PM-A</th><th>3PA/36</th>${picks.length ? `<th class="lnwhy"></th>` : ""}</tr>${e.g.slice().reverse().map((x) => { const no = picks.length ? pgWhy(x.i, picks) : "";
+    return `<tr class="${used && !used.has(x.i) ? "nq" : ""}"><td>${esc(sdate(x.d))} ${x.h ? "vs" : "@"} ${oppTag(x.o)}</td><td class="num">${x.min}</td><td class="num">${x.m}-<b>${x.a}</b></td><td class="num">${f1(36 * x.a / x.min)}</td>${picks.length ? `<td class="lnwhy"><small>${esc(no)}</small></td>` : ""}</tr>`; }).join("")}</table></div>${picks.length ? `<p class="meta" style="margin:4px 0 0">${w.exact ? "Greyed games don't match who's marked out or playing." : "No game matches every pick, so the closest ones are used. The rest are greyed."}</p>` : ""}`;
+}
+const pgSub = (r, opp) => `<small class="phteam mut">${esc(r.team)}${opp[r.team] ? ` ${opp[r.team][1] ? "vs" : "@"} ${esc(opp[r.team][0])}` : " off"}</small>`;      // phones: team under the name
+async function pace36View() {
+  if (S.mn === undefined) { try { S.mn = await getJSON("data/minutes.json"); } catch (e) { S.mn = false; } }
+  if (S.tab !== "pace36") return;
+  if (!S.mn) { $("#viewctl").innerHTML = ""; $("#view").innerHTML = `<div class="list"><div class="empty">The minutes file couldn't be loaded. Reload the page to try again.</div></div>`; return; }
+  if (!S.odds) loadOdds(() => { if (S.tab === "pace36") pace36View(); });      // for the opponent matchup circles
+  const D = pgData(), opp = pgOpp(), tonight = Object.keys(opp).sort(), teams = Object.keys(S.mn.teams).sort();
+  S.pgV = S.pgV || "lead"; S.pgMin = S.pgMin || 15; S.pgX = S.pgX || new Set(); S.pgSc = S.pgSc || { lead: "tonight", out: "all" };
+  if (!S.pgF || S.pgFor !== S.date) { S.pgF = pgReport(); S.pgFor = S.date; S.pgT = null; }
+  const V = S.pgV, sc = S.pgSc[V], isTeam = sc !== "tonight" && sc !== "all";
+  $("#viewctl").innerHTML = `<span class="lnctl"><span class="seg" role="group" aria-label="View">${[["lead", "Leaders"], ["out", "With players out"]].map(([v, l]) => `<button data-pgv="${v}" aria-pressed="${v === V}">${l}</button>`).join("")}</span>
+    <select id="pgsc" aria-label="Players"><option value="tonight">This night's games</option><option value="all">Whole league</option>${teams.map((t) => `<option value="${t}">${t}${opp[t] ? ` ${opp[t][1] ? "vs" : "@"} ${opp[t][0]}` : ""}</option>`).join("")}</select>
+    <select id="pgmin" aria-label="Minutes a game">${[10, 15, 20, 25, 30].map((v) => `<option value="${v}">${v}+ min/g</option>`).join("")}</select></span>`;
+  $("#pgsc").value = sc; $("#pgmin").value = S.pgMin;
+  document.querySelectorAll("[data-pgv]").forEach((b) => b.onclick = () => { S.pgV = b.dataset.pgv; S.pgX.clear(); pace36View(); });
+  $("#pgsc").onchange = (e) => { S.pgSc[V] = e.target.value; if (e.target.value.length === 3) S.pgT = e.target.value; pace36View(); };
+  $("#pgmin").onchange = (e) => { S.pgMin = Number(e.target.value); pace36View(); };
+  const pool = Object.values(D).filter((e) => e.g.length >= 5 && e.avg >= S.pgMin && (sc !== "tonight" || opp[e.team])), show = (r) => !isTeam || r.team === sc;
+  const where = sc === "tonight" ? "among players on teams playing this night" : "across the whole league", rk = (n) => n ? `<small class="mut">${ord(n)}</small>` : "";
+  const mu = ["o", "Matchup", (r) => opp[r.team] ? `${esc(r.team)} ${opp[r.team][1] ? "vs" : "@"} ${oppTag(opp[r.team][0])}` : `${esc(r.team)} <span class="mut">off</span>`, 1];
+  const rankBy = (rows, k, to) => rows.filter((r) => !r.out && r[k] != null).sort((a, b) => b[k] - a[k]).forEach((r, i) => { r[to] = i + 1; });
+  const bind = () => $("#view").querySelectorAll("tr[data-pg]").forEach((tr) => { tr.style.cursor = "pointer"; tr.onclick = () => { const p = tr.dataset.pg; S.pgX.has(p) ? S.pgX.delete(p) : S.pgX.add(p); pace36View(); }; });
+  if (V === "lead") {
+    const rep = pgReport(), usual = {};
+    const rows = pool.map((e) => { const l10 = e.g.slice(-10), l5 = e.g.slice(-5), st = pgStatus(e.pid);
+      return { pid: e.pid, name: e.name, team: e.team, o: opp[e.team] ? opp[e.team][0] : "", e, out: rep[e.pid] === "out", st, s: pgRate(e.g), t10: e.g.length >= 10 ? pgRate(l10) : null, t5: pgRate(l5), av: e.avg, a: e.g.reduce((t, x) => t + x.a, 0) / e.g.length, n: e.g.length }; });
+    rankBy(rows, "s", "rs"); rankBy(rows, "t10", "r10"); rankBy(rows, "t5", "r5");
+    const vis = rows.filter(show); vis.forEach((r) => { r.chg = r.t5 - r.s; r.attr = ` data-pg="${r.pid}"${r.out ? ' data-off="1"' : ""}`; });
+    const cell = (v, n) => `<b>${f1(v)}</b> ${rk(n)}`;
+    $("#view").innerHTML = `<p class="note">Threes attempted per 36 minutes, with each player's rank ${where}. Tap <b>Season</b>, <b>Last 10</b> or <b>Last 5</b> to rank by it. Players ruled out are greyed and not ranked. Tap a player for his games.</p>` +
+      (vis.length ? lnSorted("pgl", [["name", "Player", (r) => `<b>${esc(r.name)}</b> <span class="meta">${S.pgX.has(r.pid) ? "▾" : "▸"}</span>${r.st ? `<span class="tag ${r.out ? "out" : ""}">${esc(r.st)}</span>` : r.out ? `<span class="tag out">out</span>` : ""}${pgSub(r, opp)}`, 1], mu, ["s", "Season", (r) => cell(r.s, r.rs)], ["t10", "Last 10", (r) => cell(r.t10, r.r10)], ["t5", "Last 5", (r) => cell(r.t5, r.r5)],
+        ["chg", "L5 vs season", (r) => `<span class="${r.chg >= 1 ? "up" : r.chg <= -1 ? "dn" : ""}">${trSigned(r.chg, 1)}</span>`], ["a", "3PA/g", (r) => f1(r.a)], ["av", "Min/g", (r) => f1(r.av)]], vis, ["s", -1], pace36View, { after: (r) => S.pgX.has(r.pid) ? `<tr class="lnxrow"><td colspan="8">${pgLog(r.e, [])}</td></tr>` : "" })
+      : `<div class="list"><div class="empty">No players match. Lower the minutes filter.</div></div>`) + pgFoot();
+    bind(); return;
+  }
+  // with players out
+  const T = S.pgT = S.pgT || (isTeam ? sc : tonight[0] || teams[0]), cnt = (t) => Object.entries(S.pgF).filter(([p, st]) => st === "out" && D[p] && D[p].team === t && D[p].avg >= PG_ROT).length;
+  const rows = pool.filter((e) => S.pgF[e.pid] !== "out").map((e) => { const picks = pgPicks(D, e.team, e.pid), w = pgWith(e, picks);
+    return { pid: e.pid, name: e.name, team: e.team, o: opp[e.team] ? opp[e.team][0] : "", e, picks, st: pgStatus(e.pid), est: w.est, s: w.s, chg: picks.length ? w.est - w.s : null, raw: w.g && w.g.length ? pgRate(w.g) : null, n: w.g ? w.g.length : null, near: w.g && !w.exact, a: w.g && w.g.length ? w.g.reduce((t, x) => t + x.a, 0) / w.g.length : null, mn: w.g && w.g.length ? pgMin(w.g) / w.g.length : null }; });
+  rankBy(rows, "est", "r"); rankBy(rows, "s", "rs");
+  const vis = rows.filter(show); vis.forEach((r) => { r.attr = ` data-pg="${r.pid}"`; });
+  const chips = Object.values(D).filter((e) => e.team === T && e.avg >= PG_ROT).sort((a, b) => b.avg - a.avg), list = [...tonight, ...teams.filter((t) => !opp[t])];
+  const picked = pgPicks(D, T), G = S.mn.teams[T].games.map((g, i) => [g, i]).filter(([g]) => g[0] < S.date), match = G.filter(([, i]) => pgFits(i, picked)).length;
+  const others = Object.entries(S.pgF).filter(([p, st]) => D[p] && D[p].avg >= PG_ROT), same = JSON.stringify(Object.entries(S.pgF).sort()) === JSON.stringify(Object.entries(pgReport()).sort());
+  $("#view").innerHTML = `<div class="card"><div class="lnhead"><h2>Who's out</h2><select id="pgt" aria-label="Team to edit">${list.map((t) => `<option value="${t}"${t === T ? " selected" : ""}>${t}${opp[t] ? "" : " (off)"}${cnt(t) ? ` · ${cnt(t)} out` : ""}</option>`).join("")}</select>
+      <button class="btn" id="pgrep"${same ? " disabled" : ""}>Use this night's report</button><button class="btn" id="pgclr"${others.length ? "" : " disabled"}>Clear all</button></div>
+    <div class="mnf" style="margin-top:4px"><span class="meta" style="margin:0">${esc(T)} (tap: out → playing → off):</span>${chips.map((e) => { const st = S.pgF[e.pid]; return `<button class="chip ${st || ""}" data-pgf="${e.pid}" aria-pressed="${!!st}">${st === "out" ? "✕ " : st === "in" ? "✓ " : ""}${esc(e.name)} <small>sat ${e.sat.length}</small></button>`; }).join("")}
+      ${picked.length ? `<p class="mnfsum"><b>${match}</b> of ${G.length} ${esc(T)} games match these picks${match ? "" : ". The estimate uses each player's closest games"}.</p>` : ""}</div></div>
+    <p class="note">Threes per 36 minutes with the marked players out, ranked ${where}. It starts from this night's injury report; mark anyone on any team to change it. <b>Estimate</b> blends the games that match (or come closest) with his season rate, so a few odd games can't take over. On this season's games it predicted slightly better than the season rate alone, and far better than the matching games alone. <b>Those games</b> is the raw number. These are what-ifs on this page only: they don't change the board.</p>` +
+    (vis.length ? lnSorted("pgo", [["r", "#", (r) => r.r], ["name", "Player", (r) => `<b>${esc(r.name)}</b> <span class="meta">${S.pgX.has(r.pid) ? "▾" : "▸"}</span>${r.st ? `<span class="tag">${esc(r.st)}</span>` : ""} <button class="pgx" data-pgout="${r.pid}" title="Mark ${esc(r.name)} out" aria-label="Mark ${esc(r.name)} out">✕ out</button>${pgSub(r, opp)}`, 1], mu, ["est", "Estimate", (r) => `<b>${f1(r.est)}</b>`], ["chg", "vs season", (r) => r.chg == null ? "–" : `<span class="${r.chg >= 0.3 ? "up" : r.chg <= -0.3 ? "dn" : ""}">${trSigned(r.chg, 1)}</span>`], ["s", "Season", (r) => `${f1(r.s)} ${rk(r.rs)}`],
+      ["raw", "Those games", (r) => r.raw == null ? "–" : `${f1(r.raw)} <small class="mut">${r.n} g${r.near ? ", closest" : ""}</small>`], ["a", "3PA/g", (r) => f1(r.a)], ["mn", "Min/g", (r) => f1(r.mn)]], vis, ["est", -1], pace36View, { after: (r) => S.pgX.has(r.pid) ? `<tr class="lnxrow"><td colspan="9">${pgLog(r.e, r.picks)}</td></tr>` : "" })
+      : `<div class="list"><div class="empty">No players match. Lower the minutes filter.</div></div>`) + `<p class="meta">3PA/g and Min/g are from those games. "Closest" = no game matched every pick, so it uses the ones that come nearest.</p>` + pgFoot();
+  $("#pgt").onchange = (e) => { S.pgT = e.target.value; if (isTeam) S.pgSc.out = S.pgT; pace36View(); };
+  $("#pgrep").onclick = () => { S.pgF = pgReport(); pace36View(); }; $("#pgclr").onclick = () => { S.pgF = {}; pace36View(); };
+  $("#view").querySelectorAll("[data-pgf]").forEach((b) => b.onclick = () => { const p = b.dataset.pgf, st = S.pgF[p]; if (!st) S.pgF[p] = "out"; else if (st === "out") S.pgF[p] = "in"; else delete S.pgF[p]; pace36View(); });
+  $("#view").querySelectorAll("[data-pgout]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const p = b.dataset.pgout; S.pgF[p] = "out"; S.pgT = D[p].team; S.pgX.delete(p); pace36View(); });
+  bind();
+}
+const pgFoot = () => `<p class="meta">Games before ${esc(sdate(S.date))}, box scores through ${esc(S.mn.through < S.date ? sdate(S.mn.through) : sdate(S.date) + " (that night excluded)")}. Players with 5+ games; only games on their current team count, as on the Minutes tab.</p>`;
+
 /* ---------- the switch ---------- */
 function setSide(tx) {
   document.body.classList.toggle("txside", tx);
@@ -3198,6 +3300,7 @@ const HOME = [
     ["similar", "Similar Teams", "Groups defenses that give up the same kinds of threes, and shows how players have done against tonight's opponent's look-alikes."],
     ["targets", "Targets", "Tonight's defenses ranked by the extra catch-and-shoot threes they should give up, tagged Target, Neutral or Avoid, with the opposing shooters who fit their problem zones ranked by fit score.", true],
     ["team3pa", "Team 3PA", "How many threes each team should take and each defense give up tonight, with every game and team colored against the season's projections.", true],
+    ["pace36", "3PA/36", "The players taking the most threes per 36 minutes over the season, last 10 and last 5, and how that changes when teammates are out.", true],
     ["blowouts", "Blowouts", "How minutes, usage and shots change in blowouts compared with close games.", true],
   ]},
   { title: "Players & roles", sub: "Form, minutes, rest and how the model's done", cls: "c3", tabs: [
@@ -3243,7 +3346,7 @@ function render() {
   document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
   $("#date").style.display = S.tab === "lines" ? "none" : "";      // Line History always covers the whole season
   $("#mode").style.display = MODE_TABS.has(S.tab) ? "" : "none";   // only where C&S vs all threes changes something
-  (({ lines: linesView, targets: targetsView, team3pa: team3paView, "t-board": txBoardView, "t-defense": txDefenseView, "t-shooters": txShootersView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
+  (({ pace36: pace36View, lines: linesView, targets: targetsView, team3pa: team3paView, "t-board": txBoardView, "t-defense": txDefenseView, "t-shooters": txShootersView, "t-injuries": injuriesView, board: boardView, funnels: funnelsView, defense: defenseView, teams: teamsView, cards: cardsView, trends: trendsView, blowouts: blowoutsView, minutes: minutesView, rest: restView, okcbos: okcbosView, injuries: injuriesView, results: resultsView, pullups: pullupsView, similar: similarView })[S.tab] || boardView)();
 }
 document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.onclick = () => goTab(b.dataset.tab));
 function closeMore() { $("#more").classList.remove("open"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
