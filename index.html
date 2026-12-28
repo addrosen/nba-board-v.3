@@ -379,6 +379,7 @@ tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
 .lntable{width:auto;min-width:min(100%,560px)} .lnby{width:auto;margin:0 0 16px} .lntable td,.lntable th,.lnby td,.lnby th{padding:4px 12px 4px 6px}
 .lnctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .pgi{display:inline-block;width:15px;height:15px;margin-left:5px;vertical-align:-2.5px} .pgi svg{display:block;width:100%;height:100%} .pgi.best{color:#B8860B} .pgi.steady{color:var(--net)} .pgi.swing{color:#C77700} .pgi.micro{color:var(--miss);width:19px} .pgi.sloth{color:#7A5638;width:18px;height:16px;vertical-align:-3px} .lnxrow .meta{white-space:normal} .pgi.early{color:var(--faint)!important} .pgleg .pgi,.lnxrow .pgi{margin-left:0} .pgleg{margin:0 0 12px;font-size:13px;line-height:1.35;color:var(--soft)} .pgleg p{margin:7px 0 0;font-size:12px} .pggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 16px} .pggrid>div{display:flex;gap:6px;align-items:flex-start} .pggrid .pgi{flex:none;margin-top:1px;width:18px} .pggrid .pgi svg{width:auto;height:15px;margin:0 auto} .pggrid b{color:var(--ink)}
 @media (max-width:720px){.pggrid{grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px}}
+.pgup{position:relative;display:inline-block;white-space:nowrap} .pgup>i{font-style:normal;font-size:8px;line-height:1;color:var(--net);position:absolute;right:-7px;top:-1px} .pgup{margin-right:5px} .pgkey{color:var(--net);font-size:12px;text-align:center;margin-left:0} .pgcell{display:inline-block;min-width:48px;text-align:center;border-radius:var(--r);padding:1px 5px} #pgd th .pgi{margin-left:0} #pgh td:nth-child(3) .pgi{margin-left:0}
 .pgi.sniper{color:#1B4F7A} .pgi.brick{color:#A8482C} .pgi.hot{color:#D9480F} .pgi.cold{color:#3B82B8} .pgi.spark{color:#C79A00} .pgi.next{color:#6B4BA3}
 @media (prefers-color-scheme:dark){.pgi.sloth{color:#A67C56} .pgi.sniper{color:#86B4E2} .pgi.brick{color:#D9785A} .pgi.hot{color:#FF7A45} .pgi.cold{color:#8CC8F0} .pgi.spark{color:#F2C230} .pgi.next{color:#B99DE3} .pgi.best{color:#E3B341} .pgi.swing{color:#E8973A}}
 #pgl tr[data-off]>td,#pgl tr[data-off]>td :not(.pgi):not(.pgi *){color:var(--faint)} #pgl tr[data-off] .opw{opacity:.6} #pgl tr[data-off]>td .opw *{color:var(--soft)} .pgx{border:1px solid var(--rule);background:none;border-radius:var(--r);padding:0 6px;font-size:11px;font-weight:600;color:var(--soft);cursor:pointer;margin-left:4px} .pgx:hover{border-color:var(--miss);color:var(--miss)} #pgo td:nth-child(2),#pgo th:nth-child(2){text-align:left} #pgo td:nth-child(3){text-align:right}
@@ -3252,13 +3253,30 @@ function pgIconList(e, F) {  // every icon he has, first the one for his attempt
   if (n >= PG_VOL.early && r1(s) >= PG_X.spark && e.avg >= PG_X.sLo && e.avg < PG_X.sHi) add("spark", `${n < PG_VOL.games ? "On track for " : ""}Spark plug: ${f1(s)} attempts per 36 in only ${f1(e.avg)} minutes a game`, n < PG_VOL.games);
   return out;
 }
-const pgIcons = (L) => L.map((i) => pgSvg(i.k, i.t, i.early)).join("");
+const pgIcons = (L) => L.map((i) => i.mu && i.mu.top ? `<span class="pgup">${pgSvg(i.k, `${i.t}. ${pgMuTxt(i)}`, i.early)}<i aria-hidden="true">▲</i></span>` : pgSvg(i.k, i.t, i.early)).join("");
+// Icon matchups: threes taken against each defense by the players with an icon / what those players normally take in those
+// minutes, pulled toward the defense's rating for everyone (raw group numbers predicted worse than no matchup at all).
+// Tested Dec 27 on held-out nights: only these three beat the plain matchup rank. Attempts only; makes were too noisy.
+const PG_DEF = { sniper: "Snipers", micro: "Microwaves", sloth: "Sloths" }, PG_DK = { all: 150, icon: 100, top: 5 };
+function pgIconDef() {
+  const D = pgData(); if (S.pgDf && S.pgDf.src === D) return S.pgDf;
+  const add = (o, e) => { const rate = pgRate(e.g) / 36; e.g.forEach((x) => { const t = o[x.o] = o[x.o] || [0, 0, 0]; t[0] += x.a; t[1] += rate * x.min; t[2]++; }); return o; };
+  const es = Object.values(D).filter((e) => e.g.length >= PG_VOL.games), all = es.reduce(add, {}), base = {}, out = { src: D, base, n: {} };
+  Object.entries(all).forEach(([t, [a, x]]) => { base[t] = (a + PG_DK.all) / (x + PG_DK.all); });
+  const kinds = new Map(es.map((e) => [e, new Set(pgIconList(e, {}).filter((i) => !i.early).map((i) => i.k))]));
+  Object.keys(PG_DEF).forEach((k) => { const g = es.filter((e) => kinds.get(e).has(k)), o = g.reduce(add, {}), m = {};
+    Object.keys(base).forEach((t) => { const [a, x, c] = o[t] || [0, 0, 0]; m[t] = { f: (a + PG_DK.icon * base[t]) / (x + PG_DK.icon), g: c }; });
+    Object.entries(m).sort((a, b) => b[1].f - a[1].f).forEach(([, v], i) => { v.r = i + 1; }); out[k] = m; out.n[k] = g.length; });
+  S.pgDf = out; return out;
+}
+function pgFacing(ic, opp) { if (!opp) return ic; const F = pgIconDef(); ic.forEach((i) => { const m = PG_DEF[i.k] && F[i.k][opp]; if (m) i.mu = { ...m, opp, top: m.r <= PG_DK.top }; }); return ic; }
+const pgMuTxt = (i) => `${PG_DEF[i.k]} vs ${i.mu.opp}: ${ord(i.mu.r)} best matchup of 30 (${sgn(i.mu.f - 1)} attempts)`;
 const PG_NAMES = [["best", "Trophy"], ["steady", "Steady"], ["swing", "Caution"], ["micro", "Microwave"], ["sloth", "Sloth"], ["sniper", "Sniper"], ["brick", "Brick"], ["hot", "Heating up"], ["cold", "Cooling off"], ["next", "Next man up"], ["spark", "Spark plug"]];
 function pgSteadyLine(e) { const V = pgSteady(), x = V.by[e.pid], z = !x && pgSloth(e);
   if (z) return `<p class="meta" style="margin:0 0 6px">${pgSvg("sloth", "sloth", z.early)} Slow and steady: <b>${pct(z.pct, 1)}</b> from three (${z.M} of ${z.A}) on ${f1(z.avg)} attempts a game.${z.early ? ` Too early to count: needs ${PG_SLOTH.games}+ games and ${PG_SLOTH.att}+ attempts.` : ""}</p>`;
   return `<p class="meta" style="margin:0 0 6px">${x ? `${x.k ? pgSvg(x.k, PG_LAB[x.k], x.early) + " " : ""}3PA consistency: ${x.early ? `<b>too early to grade</b>, ${x.g} of ${PG_VOL.games} games with ${esc(e.team)}. So far he'd be about ${ord(Math.min(x.r, V.n))} of ${V.n}` : `<b>${ord(x.r)} of ${V.n}</b>`}. He averages ${f1(x.m)} threes a game, usually between ${f1(Math.max(0, x.m - x.sd))} and ${f1(x.m + x.sd)}. His high is ${x.hi}${x.big ? `, with ${PG_VOL.big}+ in ${x.big} game${x.big === 1 ? "" : "s"}` : ""}.` : `Not graded for consistency: needs ${PG_VOL.games}+ games and ${PG_VOL.att}+ threes a game.`}</p>`; }
 const pgLegend = () => { const V = pgSteady(), row = (k, n, t, early) => `<div>${pgSvg(k, n, early)}<span><b>${n}</b> ${t}</span></div>`;
-  return `<div class="pgleg"><div class="pggrid">${row("best", "Trophy", `${V.top} steadiest 3PA*`)}${row("steady", "Steady", "rest of the top third*")}${row("swing", "Caution", "bottom third*")}${row("micro", "Microwave", `bottom third*, ${PG_VOL.big}+ threes in ${PG_VOL.bigN}+ games`)}${row("sniper", "Sniper", `${PG_VOL.att}+ a game, ${pct(PG_X.good)} or better`)}${row("brick", "Brick", `${PG_VOL.att}+ a game, ${pct(PG_X.bad)} or worse`)}${row("sloth", "Sloth", `${PG_SLOTH.least}–${f1(PG_VOL.att - 0.1)} a game, ${pct(PG_SLOTH.pct)} or better`)}${row("hot", "Heating up", `last 5 is ${PG_X.trend}+ per 36 above season`)}${row("cold", "Cooling off", `last 5 is ${PG_X.trend}+ below season`)}${row("next", "Next man up", `${PG_X.jump}+ more per 36 without a player who's out`)}${row("spark", "Spark plug", `${PG_X.spark}+ per 36 in under ${PG_X.sHi} minutes`)}${row("steady", "Grey", "on track, too few games or attempts so far", true)}</div>
+  return `<div class="pgleg"><div class="pggrid">${row("best", "Trophy", `${V.top} steadiest 3PA*`)}${row("steady", "Steady", "rest of the top third*")}${row("swing", "Caution", "bottom third*")}${row("micro", "Microwave", `bottom third*, ${PG_VOL.big}+ threes in ${PG_VOL.bigN}+ games`)}${row("sniper", "Sniper", `${PG_VOL.att}+ a game, ${pct(PG_X.good)} or better`)}${row("brick", "Brick", `${PG_VOL.att}+ a game, ${pct(PG_X.bad)} or worse`)}${row("sloth", "Sloth", `${PG_SLOTH.least}–${f1(PG_VOL.att - 0.1)} a game, ${pct(PG_SLOTH.pct)} or better`)}${row("hot", "Heating up", `last 5 is ${PG_X.trend}+ per 36 above season`)}${row("cold", "Cooling off", `last 5 is ${PG_X.trend}+ below season`)}${row("next", "Next man up", `${PG_X.jump}+ more per 36 without a player who's out`)}${row("spark", "Spark plug", `${PG_X.spark}+ per 36 in under ${PG_X.sHi} minutes`)}${row("steady", "Grey", "on track, too few games or attempts so far", true)}<div><span class="pgi pgkey">▲</span><span><b>Good matchup</b> facing a top-${PG_DK.top} defense for that icon</span></div></div>
   <p>*How consistent his attempts are from game to game, for his volume, among the ${V.n} players taking ${PG_VOL.att}+ a game. Makes don't count. Tap a player for the numbers behind his icons.</p></div>`; };
 function pgReport() {    // who's out that night: the official report plus calls made on the page
   const out = {}, calls = liveCalls();
@@ -3281,7 +3299,7 @@ function pgWith(e, picks) {
 const pgWhy = (i, picks) => picks.filter((x) => x.e.played.has(i) !== (x.st === "in")).map((x) => `${x.e.name.replace(/^\S+ /, "")} ${x.st === "in" ? "out" : "played"}`).join(", ");
 function pgLog(e, picks, ic) {
   const w = picks.length ? pgWith(e, picks) : null, used = w ? new Set(w.g.map((x) => x.i)) : null;
-  return `${pgSteadyLine(e)}${(ic || []).filter((i) => i.line).map((i) => `<p class="meta" style="margin:0 0 6px">${pgSvg(i.k, i.t, i.early)} ${esc(i.t)}.</p>`).join("")}<div class="scroll"><table class="nowrap lntable pglog"><tr><th>Game</th><th>Min</th><th>3PM-A</th><th>3PA/36</th>${picks.length ? `<th class="lnwhy"></th>` : ""}</tr>${e.g.slice().reverse().map((x) => { const no = picks.length ? pgWhy(x.i, picks) : "";
+  return `${pgSteadyLine(e)}${(ic || []).filter((i) => i.line).map((i) => `<p class="meta" style="margin:0 0 6px">${pgSvg(i.k, i.t, i.early)} ${esc(i.t)}.</p>`).join("")}${(ic || []).filter((i) => i.mu).map((i) => `<p class="meta" style="margin:0 0 6px">${pgSvg(i.k, i.t, i.early)} ${esc(pgMuTxt(i))}.</p>`).join("")}<div class="scroll"><table class="nowrap lntable pglog"><tr><th>Game</th><th>Min</th><th>3PM-A</th><th>3PA/36</th>${picks.length ? `<th class="lnwhy"></th>` : ""}</tr>${e.g.slice().reverse().map((x) => { const no = picks.length ? pgWhy(x.i, picks) : "";
     return `<tr class="${used && !used.has(x.i) ? "nq" : ""}"><td>${esc(sdate(x.d))} ${x.h ? "vs" : "@"} ${oppTag(x.o)}</td><td class="num">${x.min}</td><td class="num">${x.m}-<b>${x.a}</b></td><td class="num">${f1(36 * x.a / x.min)}</td>${picks.length ? `<td class="lnwhy"><small>${esc(no)}</small></td>` : ""}</tr>`; }).join("")}</table></div>${picks.length ? `<p class="meta" style="margin:4px 0 0">${w.exact ? "Greyed games don't match who's marked out or playing." : "No game matches every pick, so the closest ones are used. The rest are greyed."}</p>` : ""}`;
 }
 const pgSub = (r, opp) => `<small class="phteam mut">${esc(r.team)}${opp[r.team] ? ` ${opp[r.team][1] ? "vs" : "@"} ${esc(opp[r.team][0])}` : " off"}</small>`;      // phones: team under the name
@@ -3291,10 +3309,10 @@ async function pace36View() {
   if (!S.mn) { $("#viewctl").innerHTML = ""; $("#view").innerHTML = `<div class="list"><div class="empty">The minutes file couldn't be loaded. Reload the page to try again.</div></div>`; return; }
   if (!S.odds) loadOdds(() => { if (S.tab === "pace36") pace36View(); });      // for the opponent matchup circles
   const D = pgData(), opp = pgOpp(), tonight = Object.keys(opp).sort(), teams = Object.keys(S.mn.teams).sort();
-  S.pgV = S.pgV || "lead"; S.pgMin = S.pgMin || 15; S.pgX = S.pgX || new Set(); S.pgSc = S.pgSc || { lead: "tonight", out: "all" };
+  S.pgV = S.pgV || "lead"; S.pgMin = S.pgMin || 15; S.pgX = S.pgX || new Set(); S.pgSc = S.pgSc || { lead: "tonight", out: "all", def: "tonight" };
   if (!S.pgF || S.pgFor !== S.date) { S.pgF = pgReport(); S.pgFor = S.date; S.pgT = null; }
   const V = S.pgV, sc = S.pgSc[V], isTeam = sc !== "tonight" && sc !== "all";
-  $("#viewctl").innerHTML = `<span class="lnctl"><span class="seg" role="group" aria-label="View">${[["lead", "Leaders"], ["out", "With players out"]].map(([v, l]) => `<button data-pgv="${v}" aria-pressed="${v === V}">${l}</button>`).join("")}</span>
+  $("#viewctl").innerHTML = `<span class="lnctl"><span class="seg" role="group" aria-label="View">${[["lead", "Leaders"], ["out", "With players out"], ["def", "Icon matchups"]].map(([v, l]) => `<button data-pgv="${v}" aria-pressed="${v === V}">${l}</button>`).join("")}</span>
     <select id="pgsc" aria-label="Players"><option value="tonight">This night's games</option><option value="all">Whole league</option>${teams.map((t) => `<option value="${t}">${t}${opp[t] ? ` ${opp[t][1] ? "vs" : "@"} ${opp[t][0]}` : ""}</option>`).join("")}</select>
     <select id="pgmin" aria-label="Minutes a game">${[10, 15, 20, 25, 30].map((v) => `<option value="${v}">${v}+ min/g</option>`).join("")}</select>
     <select id="pgic" aria-label="Icon"><option value="">Any icon</option>${PG_NAMES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></span>`;
@@ -3302,11 +3320,27 @@ async function pace36View() {
   document.querySelectorAll("[data-pgv]").forEach((b) => b.onclick = () => { S.pgV = b.dataset.pgv; S.pgX.clear(); pace36View(); });
   $("#pgsc").onchange = (e) => { S.pgSc[V] = e.target.value; if (S.mn.teams[e.target.value]) S.pgT = e.target.value; pace36View(); };
   $("#pgmin").onchange = (e) => { S.pgMin = Number(e.target.value); pace36View(); };
-  const pool = Object.values(D).filter((e) => e.g.length >= 5 && e.avg >= S.pgMin && (sc !== "tonight" || opp[e.team])), ics = (rows, F) => rows.forEach((r) => { r.ic = pgIconList(r.e, F); }), show = (r) => (!isTeam || r.team === sc) && (!S.pgIc || r.ic.some((i) => i.k === S.pgIc));
+  const pool = Object.values(D).filter((e) => e.g.length >= 5 && e.avg >= S.pgMin && (sc !== "tonight" || opp[e.team])), ics = (rows, F) => rows.forEach((r) => { r.ic = pgFacing(pgIconList(r.e, F), r.o); }), show = (r) => (!isTeam || r.team === sc) && (!S.pgIc || r.ic.some((i) => i.k === S.pgIc));
   const where = sc === "tonight" ? "among players on teams playing this night" : "across the whole league", rk = (n) => n ? `<small class="mut">${ord(n)}</small>` : "";
   const mu = ["o", "Matchup", (r) => opp[r.team] ? `${esc(r.team)} ${opp[r.team][1] ? "vs" : "@"} ${oppTag(opp[r.team][0])}` : `${esc(r.team)} <span class="mut">off</span>`, 1];
   const rankBy = (rows, k, to) => rows.filter((r) => !r.out && r[k] != null).sort((a, b) => b[k] - a[k]).forEach((r, i) => { r[to] = i + 1; });
   const bind = () => $("#view").querySelectorAll("tr[data-pg]").forEach((tr) => { tr.style.cursor = "pointer"; tr.onclick = () => { const p = tr.dataset.pg; S.pgX.has(p) ? S.pgX.delete(p) : S.pgX.add(p); pace36View(); }; });
+  if (V === "def") {
+    ["pgsc", "pgmin", "pgic"].forEach((i) => { $("#" + i).style.display = "none"; });
+    const F = pgIconDef(), rep = pgReport(), KS = Object.keys(PG_DEF), hits = [];
+    Object.values(D).filter((e) => opp[e.team] && rep[e.pid] !== "out" && e.g.length >= PG_VOL.early).forEach((e) => { const o = opp[e.team][0], ic = pgFacing(pgIconList(e, rep), o);
+      ic.filter((i) => i.mu && i.mu.top).forEach((i) => hits.push({ pid: e.pid, name: e.name, team: e.team, o, i, ic, f: i.mu.f, rk: i.mu.r, s: pgRate(e.g), a: e.g.reduce((t, x) => t + x.a, 0) / e.g.length, st: pgStatus(e.pid) })); });
+    const heat = (f) => `color-mix(in srgb,${f >= 1 ? "var(--net)" : "var(--miss)"} ${Math.round(Math.min(46, Math.abs(f - 1) * 260))}%,transparent)`;
+    const rows = Object.keys(F.base).map((t) => ({ name: t, team: t, o: opp[t] ? opp[t][0] : "", base: F.base[t], ...Object.fromEntries(KS.map((k) => [k, F[k][t].f])) }));
+    const cell = (r, k) => { const m = F[k][r.team]; return `<span class="pgcell" style="background:${heat(m.f)}">${m.r <= PG_DK.top ? `<b>${sgn(m.f - 1)}</b>` : sgn(m.f - 1)}</span> <small class="mut">${ord(m.r)} · ${m.g} g</small>`; };
+    $("#view").innerHTML = `<p class="note">Which defenses give up the most threes to each kind of shooter, compared with what those players normally take. Only snipers, microwaves and sloths are here: for the other icons it didn't predict better than the plain matchup rank. It's a small edge, so use it as a tiebreaker. Attempts only, not makes.</p>
+      <div class="card"><h2>This night's best icon matchups</h2><p class="sub">Players facing a top-${PG_DK.top} defense for their icon. Players ruled out are left off.</p></div>` +
+      (hits.length ? lnSorted("pgh", [["name", "Player", (r) => `<b>${esc(r.name)}</b>${pgIcons(r.ic)}${r.st ? ` <span class="tag">${esc(r.st)}</span>` : ""}`, 1], ["o", "Matchup", (r) => `${esc(r.team)} ${opp[r.team][1] ? "vs" : "@"} ${oppTag(r.o)}`, 1], ["rk", "Icon rank", (r) => `${pgSvg(r.i.k, r.i.t, r.i.early)} ${ord(r.rk)} <small class="mut">of 30</small>`], ["f", "Attempts", (r) => `<b class="up">${sgn(r.f - 1)}</b>`], ["s", "3PA/36", (r) => f1(r.s)], ["a", "3PA/g", (r) => f1(r.a)]], hits, ["f", -1], pace36View) : `<div class="list"><div class="empty">Nobody faces a top-${PG_DK.top} defense for his icon this night.</div></div>`) +
+      `<div class="card" style="margin-top:14px"><h2>Every defense</h2><p class="sub">Green = more threes than usual for that kind of shooter. Tap a column to sort. "g" is how many games that group has played against them.</p></div>` +
+      lnSorted("pgd", [["name", "Defense", (r) => `<b>${esc(r.team)}</b>${r.o ? ` <small class="mut">vs ${esc(r.o)}</small>` : ""}`, 1], ...KS.map((k) => [k, `${pgSvg(k, PG_DEF[k])} ${PG_DEF[k]} (${F.n[k]})`, (r) => cell(r, k)]), ["base", "All players", (r) => sgn(r.base - 1)]], rows, ["micro", -1], pace36View) +
+      `<p class="meta">Each number is pulled toward the defense's "All players" rating, because the groups are small. Icons are as of this night, so a player's past games count toward the icon he has now.</p>` + pgFoot();
+    return;
+  }
   if (V === "lead") {
     const rep = pgReport(), usual = {};
     const rows = pool.map((e) => { const l10 = e.g.slice(-10), l5 = e.g.slice(-5), st = pgStatus(e.pid);
