@@ -377,9 +377,9 @@ tr.tgdet>td{white-space:normal;background:var(--inset);padding:10px 12px 14px}
 .lnblock{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
 .lnhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px} .lnhead h2,.lnhead h3{margin:0}
 .lntable{width:auto;min-width:min(100%,560px)} .lnby{width:auto;margin:0 0 16px} .lntable td,.lntable th,.lnby td,.lnby th{padding:4px 12px 4px 6px}
-.lnctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .pgi{display:inline-block;width:15px;height:15px;margin-left:5px;vertical-align:-2.5px} .pgi svg{display:block;width:100%;height:100%} .pgi.best{color:#B8860B} .pgi.steady{color:var(--net)} .pgi.swing{color:#C77700} .pgleg .pgi,.lnxrow .pgi{margin-left:0} .pgleg{margin:0 0 12px}
+.lnctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .pgi{display:inline-block;width:15px;height:15px;margin-left:5px;vertical-align:-2.5px} .pgi svg{display:block;width:100%;height:100%} .pgi.best{color:#B8860B} .pgi.steady{color:var(--net)} .pgi.swing{color:#C77700} .lnxrow .meta{white-space:normal} .pgi.early{color:var(--faint)!important} .pgleg .pgi,.lnxrow .pgi{margin-left:0} .pgleg{margin:0 0 12px}
 @media (prefers-color-scheme:dark){.pgi.best{color:#E3B341} .pgi.swing{color:#E8973A}}
-#pgl tr[data-off]>td,#pgl tr[data-off]>td *{color:var(--faint)} #pgl tr[data-off] .opw{opacity:.6} #pgl tr[data-off]>td .opw *{color:var(--soft)} .pgx{border:1px solid var(--rule);background:none;border-radius:var(--r);padding:0 6px;font-size:11px;font-weight:600;color:var(--soft);cursor:pointer;margin-left:4px} .pgx:hover{border-color:var(--miss);color:var(--miss)} #pgo td:nth-child(2),#pgo th:nth-child(2){text-align:left} #pgo td:nth-child(3){text-align:right}
+#pgl tr[data-off]>td,#pgl tr[data-off]>td :not(.pgi):not(.pgi *){color:var(--faint)} #pgl tr[data-off] .opw{opacity:.6} #pgl tr[data-off]>td .opw *{color:var(--soft)} .pgx{border:1px solid var(--rule);background:none;border-radius:var(--r);padding:0 6px;font-size:11px;font-weight:600;color:var(--soft);cursor:pointer;margin-left:4px} .pgx:hover{border-color:var(--miss);color:var(--miss)} #pgo td:nth-child(2),#pgo th:nth-child(2){text-align:left} #pgo td:nth-child(3){text-align:right}
 .phteam{display:none} .lnod{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center} .lnodin{display:inline-flex;gap:4px} #lnods{width:38px;padding:0;text-align:center;font-weight:700;font-size:17px} #lnodv{width:84px;border:1.5px solid var(--rule);background:var(--sheet);border-radius:var(--r);padding:6px 8px;font-weight:700;font-size:17px} .lnodq{display:inline-flex;gap:6px;flex-wrap:wrap}
 .lnbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
 .lnwide a{color:inherit;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px} .lnwide td:nth-child(2){text-align:right}
@@ -3190,12 +3190,16 @@ function pgData() {      // {pid: {name, team, g: his games, sat, avg}} as of th
 }
 // 3PA steadiness, graded across the whole league whatever is on screen: game-to-game spread of his 3PA divided by the square
 // root of his average (swings grow with volume, so this doesn't favor low- or high-volume shooters). Makes don't matter.
-const PG_VOL = { games: 10, att: 5 };      // 10+ games and 5.0+ threes a game (as shown, one decimal): about three players a team
+const PG_VOL = { games: 10, early: 5, att: 5 };      // 10+ games and 5.0+ threes a game (as shown, one decimal): about three players a team
 function pgSteady() {
   const D = pgData(); if (S.pgS && S.pgS.src === D) return S.pgS;
-  const q = Object.values(D).filter((e) => e.g.length >= PG_VOL.games && Math.round(10 * e.g.reduce((t, x) => t + x.a, 0) / e.g.length) / 10 >= PG_VOL.att).map((e) => { const a = e.g.map((x) => x.a), m = avgOf(a), sd = Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / (a.length - 1)); return { pid: e.pid, m, sd, v: sd / Math.sqrt(m) }; }).sort((a, b) => a.v - b.v || b.m - a.m);
-  const n = q.length, top = n >= 60 ? 10 : 5, third = Math.floor(n / 3), by = {};
-  q.forEach((x, i) => { by[x.pid] = { ...x, r: i + 1, k: i < Math.min(top, third) ? "best" : i < third ? "steady" : i >= n - third ? "swing" : "" }; });
+  const grade = (e) => { const a = e.g.map((x) => x.a), m = avgOf(a), sd = Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / (a.length - 1)); return { pid: e.pid, m, sd, v: sd / Math.sqrt(m), g: a.length }; };
+  const vol = Object.values(D).filter((e) => e.g.length >= PG_VOL.early && Math.round(10 * e.g.reduce((t, x) => t + x.a, 0) / e.g.length) / 10 >= PG_VOL.att).map(grade);
+  const q = vol.filter((x) => x.g >= PG_VOL.games).sort((a, b) => a.v - b.v || b.m - a.m);
+  const n = q.length, top = n >= 60 ? 10 : 5, third = Math.floor(n / 3), by = {}, kind = (i) => i < Math.min(top, third) ? "best" : i < third ? "steady" : i >= n - third ? "swing" : "";
+  q.forEach((x, i) => { by[x.pid] = { ...x, r: i + 1, k: kind(i) }; });
+  // enough volume but not enough games yet: the icon he'd have where his number falls today, in grey. He isn't ranked and moves nobody.
+  if (n) vol.filter((x) => x.g < PG_VOL.games).forEach((x) => { const i = q.filter((y) => y.v < x.v).length; by[x.pid] = { ...x, r: i + 1, k: kind(Math.min(i, n - 1)), early: true }; });
   S.pgS = { src: D, by, n, top }; return S.pgS;
 }
 const PG_ICON = {
@@ -3203,11 +3207,11 @@ const PG_ICON = {
   steady: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.700 8.300l2.300 2.300 4.300-4.700" fill="none" stroke="var(--sheet)" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   swing: `<svg viewBox="0 0 16 16"><path d="M8 1.500L15.200 14.200H.8z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M8 6v3.800M8 12.100v.1" fill="none" stroke="var(--sheet)" stroke-width="1.700" stroke-linecap="round"/></svg>` };
 const PG_LAB = { best: "among the steadiest", steady: "steady", swing: "caution, swings a lot" };
-const pgSvg = (k, t) => `<span class="pgi ${k}" role="img" aria-label="${esc(t)}" title="${esc(t)}">${PG_ICON[k]}</span>`;
-function pgIcon(pid) { const V = pgSteady(), x = V.by[pid]; return x && x.k ? pgSvg(x.k, `3PA ${PG_LAB[x.k]}: ${ord(x.r)} of ${V.n} in consistency`) : ""; }
+const pgSvg = (k, t, early) => `<span class="pgi ${k}${early ? " early" : ""}" role="img" aria-label="${esc(t)}" title="${esc(t)}">${PG_ICON[k]}</span>`;
+function pgIcon(pid) { const V = pgSteady(), x = V.by[pid]; return x && x.k ? pgSvg(x.k, x.early ? `Too early to grade (${x.g} of ${PG_VOL.games} games with his team). So far his 3PA are ${PG_LAB[x.k]}.` : `3PA ${PG_LAB[x.k]}: ${ord(x.r)} of ${V.n} in consistency`, x.early) : ""; }
 function pgSteadyLine(e) { const V = pgSteady(), x = V.by[e.pid];
-  return `<p class="meta" style="margin:0 0 6px">${x ? `${x.k ? pgSvg(x.k, PG_LAB[x.k]) + " " : ""}3PA consistency: <b>${ord(x.r)} of ${V.n}</b>. He averages ${f1(x.m)} threes a game, usually between ${f1(Math.max(0, x.m - x.sd))} and ${f1(x.m + x.sd)}.` : `Not graded for consistency: needs ${PG_VOL.games}+ games and ${PG_VOL.att}+ threes a game.`}</p>`; }
-const pgLegend = () => { const V = pgSteady(); return `<p class="meta pgleg">${pgSvg("best", "trophy")} ${V.top} steadiest &nbsp; ${pgSvg("steady", "steady")} steady (rest of the top third) &nbsp; ${pgSvg("swing", "caution")} caution (bottom third). How consistent his 3PA are from game to game, for his volume; makes don't count. Graded league-wide among the ${V.n} high-volume shooters: ${PG_VOL.att}+ threes a game over ${PG_VOL.games}+ games.</p>`; };
+  return `<p class="meta" style="margin:0 0 6px">${x ? `${x.k ? pgSvg(x.k, PG_LAB[x.k], x.early) + " " : ""}3PA consistency: ${x.early ? `<b>too early to grade</b>, ${x.g} of ${PG_VOL.games} games with ${esc(e.team)}. So far he'd be about ${ord(Math.min(x.r, V.n))} of ${V.n}` : `<b>${ord(x.r)} of ${V.n}</b>`}. He averages ${f1(x.m)} threes a game, usually between ${f1(Math.max(0, x.m - x.sd))} and ${f1(x.m + x.sd)}.` : `Not graded for consistency: needs ${PG_VOL.games}+ games and ${PG_VOL.att}+ threes a game.`}</p>`; }
+const pgLegend = () => { const V = pgSteady(); return `<p class="meta pgleg">${pgSvg("best", "trophy")} ${V.top} steadiest &nbsp; ${pgSvg("steady", "steady")} steady (rest of the top third) &nbsp; ${pgSvg("swing", "caution")} caution (bottom third) &nbsp; ${pgSvg("steady", "not enough games yet", true)} grey = on track for that icon, but under ${PG_VOL.games} games with his team. How consistent his 3PA are from game to game, for his volume; makes don't count. Graded league-wide among the ${V.n} high-volume shooters: ${PG_VOL.att}+ threes a game over ${PG_VOL.games}+ games.</p>`; };
 function pgReport() {    // who's out that night: the official report plus calls made on the page
   const out = {}, calls = liveCalls();
   for (const t of Object.values(S.b.teams)) for (const p of t.players) if (p.status === "out" || p.p <= 0.03) out[p.pid] = "out";
